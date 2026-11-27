@@ -1,0 +1,60 @@
+import { getStore } from '@netlify/blobs'
+import { verifyTotp, createSession, sessionCookie, isSameOrigin } from '../lib/auth.mjs'
+export const config = {
+  // Utilisé par netlify functions pour limiter le nombre de tentatives de connexion
+  rateLimit: {
+    action: 'rate_limit',
+    windowLimit: 5,
+    windowSize: 60,
+    aggregateBy: ['ip', 'domain'],
+  },
+}
+// Cette fonction vérifie le code et, après consommation atomique du créneau, génère un cookie de session d'une validité de 30mn.
+export default async (request) => {
+  if (request.method !== 'POST') {
+    return new Response('Méthode non autorisée', {
+      status: 405,
+    })
+  }
+  if (!isSameOrigin(request)) {
+    return new Response('Origine non autorisée', {
+      status: 403,
+    })
+  }
+  try {
+    const { code } = await request.json()
+    const timeStep = verifyTotp(code)
+    if (timeStep === null) {
+      return new Response('Code TOTP invalide', {
+        status: 401,
+      })
+    }
+    const session = createSession()
+    const store = getStore({
+      name: 'dataviz',
+      region: 'eu-central-1',
+    })
+    // Création atomique : un créneau ne peut être consommé qu'une seule fois (une seule session possible par code totp).
+    // Ex: 2 admin générent un code totp dans le même laps de temps (les 2 codes sont identiques) >>> une seule session sera créée
+    const result = await store.set(`auth/used-totp/${timeStep}`, 'used', { onlyIfNew: true })
+    if (result.modified !== true) {
+      return new Response('Code TOTP déjà utilisé', {
+        status: 409,
+      })
+    }
+    return Response.json(
+      { authenticated: true },
+      {
+        headers: {
+          'Set-Cookie': sessionCookie(request, session),
+          'Cache-Control': 'no-store',
+        },
+      },
+    )
+  } catch (error) {
+    console.error('Erreur authentification :', error.message)
+    return new Response('Authentification impossible', {
+      status: 500,
+    })
+  }
+}

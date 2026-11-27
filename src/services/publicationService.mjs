@@ -1,0 +1,37 @@
+import Papa from 'papaparse'
+import { hasValidCoordinates } from './excelService'
+export async function publishPois(pois) {
+  // Conserver uniquement les POI avec des coordonnées GPS valides.
+  const validPois = pois.filter(hasValidCoordinates)
+  if (validPois.length === 0) {
+    throw new Error('Aucun POI valide à publier')
+  }
+  // Générer le CSV
+  const csv = Papa.unparse(
+    validPois.map((poi) => ({
+      ID: poi.id,
+      Adresse: poi.adresse,
+      CodePostal: poi.codePostal,
+      Commune: poi.commune,
+      Latitude: poi.latitude,
+      Longitude: poi.longitude,
+      Type: poi.type ?? '',
+      SurfaceH: poi.surfaceH ?? '',
+      TypeProp: poi.typeProp ?? '',
+    })),
+  )
+  // Envoyer le CSV à Netlify
+  const response = await fetch('/.netlify/functions/upload-pois', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'text/csv; charset=utf-8',
+    },
+    credentials: 'same-origin',
+    body: csv,
+  })
+  if (!response.ok) {
+    const message = await response.text()
+    throw new Error(`Publication impossible : ${message}`)
+  }
+  return await response.json()
+}

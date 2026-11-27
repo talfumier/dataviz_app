@@ -1,0 +1,26 @@
+import { createRouter, createWebHistory } from 'vue-router'
+import Map from '@/components/Map.vue'
+import ImportPoi from '@/components/ImportPoi.vue'
+
+const router = createRouter({
+  history: createWebHistory(import.meta.env.BASE_URL),
+
+  routes: [
+    {
+      path: '/',
+      redirect: '/map',
+    },
+    {
+      path: '/map',
+      name: 'map',
+      component: Map,
+    },
+    {
+      path: '/import',
+      name: 'import',
+      component: ImportPoi,
+    },
+  ],
+})
+
+export default router

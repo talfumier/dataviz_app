@@ -1,0 +1,106 @@
+import { hasValidCoordinates } from './excelService'
+
+const IGN_API = 'https://data.geopf.fr/geocodage/search'
+const MIN_SCORE = 0.85
+const DELAY_MS = 300
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+function buildAddress(poi) {
+  return [poi.adresse, poi.codePostal, poi.commune]
+    .filter((value) => String(value ?? '').trim())
+    .join(' ')
+}
+async function geocodeAddress(address) {
+  const url = new URL(IGN_API)
+  url.searchParams.set('q', address)
+  url.searchParams.set('limit', '1')
+  const response = await fetch(url)
+  if (!response.ok) {
+    throw new Error(`IGN : erreur HTTP ${response.status}`)
+  }
+  const data = await response.json()
+  const feature = data.features?.[0]
+
+  if (!feature) return null
+
+  const coordinates = feature.geometry?.coordinates
+  if (!Array.isArray(coordinates) || coordinates.length < 2) {
+    return null
+  }
+
+  const [longitude, latitude] = coordinates
+  return {
+    latitude: Number(latitude),
+    longitude: Number(longitude),
+    scoreGeo: Number(feature.properties?.score ?? 0),
+    addressIGN: feature.properties?.label ?? '',
+  }
+}
+export async function geocodePois(pois, onProgress) {
+  const results = []
+  const stats = {
+    total: pois.length,
+    existingGeocodes: 0,
+    newGeocodes: 0,
+    toCheck: 0,
+  }
+  for (const [index, original] of pois.entries()) {
+    const poi = { ...original }
+    if (hasValidCoordinates(poi)) {
+      // On préserve les coordonnées déjà présentes
+      stats.existingGeocodes++
+    } else {
+      const address = buildAddress(poi)
+      // Une recherche sans adresse suffisamment précise
+      // serait peu fiable.
+      if (!poi.adresse?.trim() || !poi.commune?.trim()) {
+        poi.statutGeo = 'A_VERIFIER - Adresse incomplète'
+        stats.toCheck++
+      } else {
+        try {
+          const result = await geocodeAddress(address)
+          if (!result) {
+            poi.statutGeo = 'A_VERIFIER - Adresse introuvable'
+            stats.toCheck++
+          } else {
+            poi.scoreGeo = result.scoreGeo
+            const candidate = {
+              latitude: result.latitude,
+              longitude: result.longitude,
+            }
+            if (result.scoreGeo >= MIN_SCORE && hasValidCoordinates(candidate)) {
+              poi.latitude = result.latitude
+              poi.longitude = result.longitude
+              poi.statutGeo = 'OK'
+              stats.newGeocodes++
+            } else {
+              poi.statutGeo =
+                'A_VERIFIER - Adresse IGN : ' + (result.addressIGN || 'non disponible')
+              // Ne pas enregistrer de coordonnées incertaines
+              poi.latitude = null
+              poi.longitude = null
+              stats.toCheck++
+            }
+          }
+        } catch (error) {
+          poi.statutGeo = `ERREUR_API - ${error.message}`
+          stats.toCheck++
+        }
+        await sleep(DELAY_MS)
+      }
+    }
+    results.push(poi)
+
+    onProgress?.({
+      completed: index + 1,
+      total: pois.length,
+      percentage: Math.round(((index + 1) / pois.length) * 100),
+      stats: { ...stats },
+    })
+  }
+  return {
+    pois: results,
+    stats,
+  }
+}
