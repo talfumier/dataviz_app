@@ -295,7 +295,7 @@
         <h1>Import des points d'intérêt</h1>
         <div class="title">
           <img src="../assets/logo.jpg" alt="logo_HH">
-          <p>DATAVIZ — Habitat et Humanisme</p>
+          <p>HHSG - DATAVIZ</p>
         </div>
       </div>
       <RouterLink to="/map" class="back-link">
@@ -505,6 +505,7 @@
   div.title {
     display:flex;
     align-items: center;
+    gap:15px;
   }
   .page-header img {
       display: block;

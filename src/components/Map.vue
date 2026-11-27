@@ -362,7 +362,7 @@
         <h1>Cartographie des POI</h1>
         <div class="title">
           <img src="../assets/logo.jpg" alt="logo_HH">
-          <p>DATAVIZ — Habitat et Humanisme</p>
+          <p>HHSG - DATAVIZ</p>
         </div>
       </div>     
       <div class="buttons">
@@ -491,6 +491,7 @@
   div.title {
     display:flex;
     align-items: center;
+    gap:15px;
   }
   .page-header img {
       display: block;
