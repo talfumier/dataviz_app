@@ -238,13 +238,18 @@
     // En-tête : adresse du bâtiment
     const header = document.createElement('div')
     const title = document.createElement('strong')
+    title.className = 'poi-title'
+//     title.style.whiteSpace = 'pre-line'
+// title.style.width = 'fit-content'
+// title.style.margin = '0 auto'
+// title.style.textAlign = 'left'
     title.textContent = [
-      group.adresse,
-      group.codePostal,
-      group.commune,
-    ].filter(Boolean).join(', ') || 'Adresse non renseignée'
+      `${group.adresse}
+      ${group.codePostal} ${group.commune}`
+    ].filter(Boolean).join('') || 'Adresse non renseignée'
     header.appendChild(title)
     const count = document.createElement('p')
+    count.className = 'poi-count'
     count.textContent =
       `${group.appartements.length} appartement(s)`
     header.appendChild(count)
@@ -702,6 +707,18 @@
   :deep(.poi-group-popup > div:first-child p) {
     margin: 5px 0 0;
     color: #718096;
+  }
+  :deep(.poi-group-popup .poi-title) {
+    display: table;
+    width: auto;
+    max-width: 100%;
+    margin: 0 auto;
+    white-space: pre-line;
+    text-align: center;
+  }
+  :deep(.poi-count) {
+    text-align: center;
+    width: 100%;
   }
   /* =========================================
     LISTE D'APPARTEMENTS AVEC ASCENSEUR
