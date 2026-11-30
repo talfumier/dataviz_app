@@ -566,7 +566,6 @@
       />
     </main>
   </div>
-  x
 </template>
 
 <style scoped>
