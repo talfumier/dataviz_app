@@ -13,7 +13,6 @@ const REQUIRED_COLUMNS = [
   'SurfaceH',
   'TypeProp',
 ]
-
 // Convertir la valeur d'une cellule Excel
 function cellValue(cell) {
   const value = cell.value
@@ -58,77 +57,107 @@ export function getDateSuffix() {
   const pad = (n) => String(n).padStart(2, '0')
   return `${now.getFullYear()}.${pad(now.getMonth() + 1)}.${pad(now.getDate())}`
 }
+// Fonctions de normalisation des noms de colonnes
+const COLUMN_ALIASES = {
+  ID: ['ID', 'ID logement', 'Identifiant', 'N°', 'Numéro'],
+  Adresse: ['Rue', 'Adresse', 'Adresse logement'],
+  CodePostal: ['CodePostal', 'Code postal', 'CP'],
+  Commune: ['Commune', 'Ville'],
+  Latitude: ['Latitude', 'Lat'],
+  Longitude: ['Longitude', 'Lon', 'Lng'],
+  ScoreGeo: ['ScoreGeo', 'Score géocodage'],
+  StatutGeo: ['StatutGeo', 'Statut géocodage'],
+  Type: ['Type', 'Type logement'],
+  SurfaceH: ['SurfaceH', 'Surface habitable', 'Surface habit'],
+  TypeProp: ['TypeProp', 'Type de propriétaire'],
+}
+function normalizeName(value) {
+  return String(value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[\s_-]/g, '')
+}
+function normalizeColumns(worksheet) {
+  const headerRow = worksheet.getRow(1)
+  const existingColumns = new Map()
+  // Identifier les colonnes existantes
+  headerRow.eachCell({ includeEmpty: false }, (cell, colNumber) => {
+    const name = normalizeName(cell.value)
+    if (name) {
+      existingColumns.set(name, colNumber)
+    }
+  })
+  // Renommer ou ajouter les colonnes attendues
+  for (const [targetName, aliases] of Object.entries(COLUMN_ALIASES)) {
+    const existingAlias = aliases.find((alias) => existingColumns.has(normalizeName(alias)))
+    if (existingAlias) {
+      const colNumber = existingColumns.get(normalizeName(existingAlias))
+      // Renommer sans modifier les données
+      headerRow.getCell(colNumber).value = targetName
+    } else {
+      // Ajouter une nouvelle colonne à la fin
+      const newColNumber = headerRow.cellCount + 1
+      headerRow.getCell(newColNumber).value = targetName
+      existingColumns.set(normalizeName(targetName), newColNumber)
+    }
+  }
+  headerRow.commit()
+}
 // 1. Lecture du fichier Excel
 export async function readExcel(file) {
   if (!file?.name?.toLowerCase().endsWith('.xlsx')) {
     throw new Error('Le fichier doit être au format .xlsx')
   }
-
   if (file.size > 5 * 1024 * 1024) {
     throw new Error('Fichier trop volumineux (maximum 5 Mo)')
   }
-
   const workbook = new ExcelJS.Workbook()
   const buffer = await file.arrayBuffer()
-
   await workbook.xlsx.load(buffer)
-
-  const worksheet = workbook.getWorksheet('poi') ?? workbook.worksheets[0]
-
+  const worksheet = workbook.worksheets[0]
   if (!worksheet) {
     throw new Error('Aucune feuille Excel trouvée')
   }
-
+  normalizeColumns(worksheet)
   // Associer les noms des colonnes à leurs numéros
   const columns = {}
-
   worksheet.getRow(1).eachCell((cell, index) => {
     const name = String(cellValue(cell)).trim().toLowerCase()
-
     if (name) columns[name] = index
   })
-
   // Vérifier les colonnes nécessaires
   for (const name of REQUIRED_COLUMNS) {
     if (!columns[name.toLowerCase()]) {
       throw new Error(`Colonne Excel manquante : ${name}`)
     }
   }
-
   // Lire une cellule en utilisant son en-tête
   function getValue(row, name) {
     const index = columns[name.toLowerCase()]
     return index ? cellValue(row.getCell(index)) : ''
   }
-
   const pois = []
-
   worksheet.eachRow((row, rowNumber) => {
     if (rowNumber === 1) return
-
     const id = String(getValue(row, 'ID')).trim()
     if (!id) return
-
     const poi = {
       rowNumber,
       id,
       adresse: String(getValue(row, 'Adresse')).trim(),
       codePostal: String(getValue(row, 'CodePostal')).trim(),
       commune: String(getValue(row, 'Commune')).trim(),
-
       latitude: toNumber(getValue(row, 'Latitude')),
       longitude: toNumber(getValue(row, 'Longitude')),
-
       scoreGeo: toNumber(getValue(row, 'ScoreGeo')),
       statutGeo: String(getValue(row, 'StatutGeo')).trim(),
       type: String(getValue(row, 'Type')).trim(),
       surfaceH: toNumber(getValue(row, 'SurfaceH')),
       typeProp: String(getValue(row, 'TypeProp')).trim(),
     }
-
     pois.push(poi)
   })
-
   return {
     workbook,
     worksheet,

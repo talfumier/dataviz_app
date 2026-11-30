@@ -110,12 +110,45 @@
       [43.6045, 1.444],
       11
     )
-    // Ajouter le fond OpenStreetMap
-    L.tileLayer(
+    // Fond OpenStreetMap classique
+    const osmLayer = L.tileLayer(
       'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
       {
-        attribution: '&copy; OpenStreetMap contributors',
         maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      }
+    )
+    // Fond satellite
+    const satelliteLayer = L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      {
+        maxZoom: 19,
+        attribution:
+          'Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community'
+      }
+    )
+    // Fond topographique
+    const topoLayer = L.tileLayer(
+      'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+      {
+        maxZoom: 17,
+        attribution:
+          '&copy; OpenStreetMap contributors, SRTM | &copy; OpenTopoMap (CC-BY-SA)'
+      }
+    )
+    // Fond par défaut
+    osmLayer.addTo(map)
+    // Sélecteur de fonds de carte
+    L.control.layers(
+      {
+        'OpenStreetMap': osmLayer,
+        'Satellite': satelliteLayer,
+        'Topographique': topoLayer
+      },
+      null,
+      {
+        position: 'topright',
+        collapsed: false
       }
     ).addTo(map)
     // Couche contenant les marqueurs
@@ -432,7 +465,6 @@
   }
   // Feedback form
   const showFeedbackForm = ref(false)
-
 </script>
 
 <template>
@@ -549,10 +581,6 @@
     box-sizing: border-box;
     padding: 12px;
   }
-  /* =========================================
-    EN-TÊTE
-  ========================================= */    
-  
   /* =========================================
     ORGANISATION CARTE + FILTRES + FEEDBACK
   ========================================= */
@@ -788,7 +816,15 @@
   }
   :deep(.poi-apartment strong) {
     color: #253547;
-  }    
+  }     
+  /* =========================================
+    SELECTEUR DE FONDS
+  ========================================= */
+  :deep(.leaflet-control-layers-toggle),
+  :deep(.leaflet-control-layers label),
+  :deep(.leaflet-control-layers input) {
+    cursor: pointer;
+  } 
   /* =========================================
     PLEIN ECRAN
   ========================================= */
