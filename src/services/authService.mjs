@@ -3,6 +3,8 @@ const API_BASE = '/.netlify/functions'
 // ex: http://localhost:8888/.netlify/functions/verify-otp
 export async function verifyOtp(code) {
   const response = await fetch(`${API_BASE}/verify-otp`, {
+    //see verify-otp.mjs (point d'accès personnalisé)
+    //
     method: 'POST',
     credentials: 'same-origin',
     headers: {

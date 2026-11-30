@@ -53,6 +53,11 @@ export function hasValidCoordinates(poi) {
     poi.longitude <= 180
   )
 }
+export function getDateSuffix() {
+  const now = new Date()
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}.${pad(now.getMonth() + 1)}.${pad(now.getDate())}`
+}
 // 1. Lecture du fichier Excel
 export async function readExcel(file) {
   if (!file?.name?.toLowerCase().endsWith('.xlsx')) {
@@ -134,38 +139,30 @@ export async function readExcel(file) {
 // 2. Mise à jour des cellules après géocodage
 export function updateExcel(data, pois) {
   const { worksheet, columns } = data
-
   function setValue(rowNumber, columnName, value) {
     const index = columns[columnName.toLowerCase()]
-
     if (!index) {
       throw new Error(`Colonne introuvable : ${columnName}`)
     }
-
     worksheet.getRow(rowNumber).getCell(index).value = value ?? null
   }
-
   for (const poi of pois) {
     if (!Number.isInteger(poi.rowNumber) || poi.rowNumber < 2) {
       throw new Error('Numéro de ligne Excel invalide')
     }
-
     // Ne pas effacer les coordonnées existantes
     // en cas d'échec du géocodage.
     if (hasValidCoordinates(poi)) {
       setValue(poi.rowNumber, 'Latitude', poi.latitude)
       setValue(poi.rowNumber, 'Longitude', poi.longitude)
     }
-
     if (poi.scoreGeo !== null && poi.scoreGeo !== undefined) {
       setValue(poi.rowNumber, 'ScoreGeo', poi.scoreGeo)
     }
-
     if (poi.statutGeo) {
       setValue(poi.rowNumber, 'StatutGeo', poi.statutGeo)
     }
   }
-
   return data
 }
 // 3. Générer un nouveau fichier Excel

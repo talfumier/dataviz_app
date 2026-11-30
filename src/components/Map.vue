@@ -13,6 +13,7 @@
   import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png'
   import markerShadow from 'leaflet/dist/images/marker-shadow.png'
   import { checkAuth } from '@/services/authService.mjs'
+  import FeedBackForm from './FeedbackForm.vue'
   
   const defaultIcon = L.icon({
     iconUrl: markerIcon,
@@ -119,6 +120,12 @@
     ).addTo(map)
     // Couche contenant les marqueurs
     markersLayer = L.layerGroup().addTo(map)
+    // full screen
+    addFullscreenControl()
+    document.addEventListener(
+      'fullscreenchange',
+      handleFullscreenChange
+    )
     // Charger automatiquement les POI
     updateMap()    
     await checkAdminAuth()
@@ -129,8 +136,11 @@
       map = null
       markersLayer = null
     }
+    document.removeEventListener(
+      'fullscreenchange',
+      handleFullscreenChange
+    )
   })
-
   async function updateMap() {
     if (loading.value) return
     loading.value = true
@@ -239,10 +249,6 @@
     const header = document.createElement('div')
     const title = document.createElement('strong')
     title.className = 'poi-title'
-//     title.style.whiteSpace = 'pre-line'
-// title.style.width = 'fit-content'
-// title.style.margin = '0 auto'
-// title.style.textAlign = 'left'
     title.textContent = [
       `${group.adresse}
       ${group.codePostal} ${group.commune}`
@@ -358,18 +364,82 @@
       })
     }
   }
+  // full screen
+  function addFullscreenControl() {
+    const FullscreenControl = L.Control.extend({
+      options: {
+        position: 'topright'
+      },
+      onAdd() {
+        const button = L.DomUtil.create(
+          'button',
+          'leaflet-fullscreen-button'
+        )
+        button.type = 'button'
+        function updateButton() {
+          const isFullscreen =
+            document.fullscreenElement === mapContainer.value
+          button.innerHTML = isFullscreen
+            ? `<svg xmlns="http://www.w3.org/2000/svg"
+                width="20" height="20" viewBox="0 0 24 24"
+                fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round"
+                stroke-linejoin="round">
+                <path d="M8 3v5H3M21 8h-5V3M3 16h5v5M16 21v-5h5"/>
+              </svg>`
+            : '⛶'
+          button.title = isFullscreen
+            ? 'Quitter le plein écran'
+            : 'Afficher la carte en plein écran'
+          button.setAttribute('aria-label', button.title)
+        }
+        updateButton()
+        L.DomEvent.disableClickPropagation(button)
+        L.DomEvent.disableScrollPropagation(button)
+        L.DomEvent.on(button, 'click', async () => {
+          try {
+            if (document.fullscreenElement === mapContainer.value) {
+              await document.exitFullscreen()
+            } else {
+              await mapContainer.value.requestFullscreen()
+            }
+          } catch (error) {
+            console.error('Erreur plein écran :', error)
+          }
+        })
+        L.DomEvent.on(
+          document,
+          'fullscreenchange',
+          updateButton
+        )
+        return button
+      },
+      onRemove() {
+        L.DomEvent.off(
+          document,
+          'fullscreenchange'
+        )
+      }
+    })
+    new FullscreenControl().addTo(map)
+  }
+  function handleFullscreenChange() {
+    if (map) {
+      requestAnimationFrame(() => {
+        map.invalidateSize()
+      })
+    }
+  }
+  // Feedback form
+  const showFeedbackForm = ref(false)
+
 </script>
 
 <template>
   <div class="map-page">
     <header class="page-header">
-      <div>
-        <h1>Cartographie des POI</h1>
-        <div class="title">
-          <img src="../assets/logo.jpg" alt="logo_HH">
-          <p>HHSG - DATAVIZ</p>
-        </div>
-      </div>     
+        <img src="../assets/logo.jpg" alt="logo_HH">
+        <h1>HHSG - Cartographie des logements</h1>
       <div class="buttons">
         <RouterLink v-if="isAdmin" to="/import" class="back-link">
           ← Retour administration
@@ -391,7 +461,7 @@
       <aside class="filters-panel">
         <h2>Filtres</h2>
         <div class="form-group">
-          <label for="search">Rechercher un POI</label>
+          <label for="search">Mots clés</label>
           <input
             id="search"
             v-model="search"
@@ -424,20 +494,27 @@
           </select>
         </div>
         <div class="stats">
-          <span>Points d'intérêt</span>
+          <span>Logements</span>
           <strong>
             {{ filteredPois.length }} / {{ pois.length }}
           </strong>
         </div>
         <div class="reset">
+          <button
+            class="btn btn-primary "
+            :disabled="loading"
+            @click="resetFilters"
+          >
+            Réinitialiser les filtres
+          </button>
+        </div>
         <button
-          class="btn btn-primary "
-          :disabled="loading"
-          @click="resetFilters"
+          type="button"
+          class="feedback-trigger btn btn-secondary"
+          @click="showFeedbackForm = true"
         >
-          Réinitialiser les filtres
+          Aide & Support
         </button>
-      </div>
       </aside>      
       <section class="map-container">
         <div
@@ -451,10 +528,14 @@
           {{ error }}
         </div>
       </section>
+      <FeedBackForm
+        :is-open="showFeedbackForm"
+        @close="showFeedbackForm = false"
+      />
     </main>
   </div>
+  x
 </template>
-
 
 <style scoped>
   /* =========================================
@@ -466,59 +547,14 @@
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
-
-    padding: 24px;
-    background: #f5f7f8;
-    color: #253547;
+    padding: 12px;
   }
   /* =========================================
     EN-TÊTE
-  ========================================= */
-  .page-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 20px;
-    margin-bottom: 24px;
-    flex-shrink: 0;
-  }
-  .page-header h1 {
-    margin: 0 0 6px;
-    font-size: 28px;
-    font-weight: 700;
-  }
-  .page-header p {
-    margin: 0;
-    color: #718096;
-    font-size: larger;
-    font-weight: bolder;
-  }  
-  div.title {
-    display:flex;
-    align-items: center;
-    gap:15px;
-  }
-  .page-header img {
-      display: block;
-      width: auto;
-      height: 60px;
-      max-width: 180px;
-      object-fit: contain;
-      flex-shrink: 0;
-  }
-  .buttons {
-    display:flex;
-    justify-content: end;
-    align-items: center;
-    gap: 15px;
-  }
-  .back-link {
-    text-decoration: none;
-    color: #287a57;
-    font-weight: 600;
-  }
+  ========================================= */    
+  
   /* =========================================
-    ORGANISATION CARTE + FILTRES
+    ORGANISATION CARTE + FILTRES + FEEDBACK
   ========================================= */
   .map-layout {
     display: grid;
@@ -527,6 +563,9 @@
     flex: 1;
     min-height: 0;
   }
+  aside {
+    position: relative;
+  }
   /* =========================================
     PANNEAU DES FILTRES
   ========================================= */
@@ -534,7 +573,7 @@
     min-height: 0;
     overflow-y: auto;
     padding: 22px;
-    background: white;
+    background: #f8eee3;
     border: 1px solid #e3e8ee;
     border-radius: 12px;
     box-sizing: border-box;
@@ -542,33 +581,11 @@
   .filters-panel h2 {
     margin: 0 0 24px;
     font-size: 18px;
-    font-weight: 600;
-  }
-  .form-group {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin-bottom: 20px;
-  }
-  .form-group label {
-    font-size: 14px;
-    font-weight: 600;
-  }
-  .form-group input,
-  .form-group select {
-    width: 100%;
-    padding: 11px 12px;
-    border: 1px solid #d6dde5;
-    border-radius: 8px;
-    font: inherit;
-    background: white;
-    color: inherit;
-    box-sizing: border-box;
-  }
-  .form-group input:focus,
-  .form-group select:focus {
-    outline: 2px solid #287a57;
-    outline-offset: 1px;
+    font-weight: 700;
+  }  
+  .filters-panel label {
+    font-size: 15px;
+    font-weight: 700;
   }
   /* =========================================
     STATISTIQUES
@@ -583,11 +600,35 @@
     border-top: 1px solid #edf0f3;
   }
   .stats span {
-    font-size: 14px;
+    font-size: 15px;
   }
   .stats strong {
     font-size: 20px;
-    color: #287a57;
+    color: #ee7219;
+  }
+  /* =========================================
+    FEEDBACK
+  ========================================= */  
+  .feedback-trigger {
+    position:absolute;
+    bottom: 0px;
+    left:0;
+    border: 1px solid #2a81cb;
+    border-radius: 12px;
+    background: white;
+    color: #2a81cb;
+    font: inherit;
+    cursor: pointer;
+    height:25px;
+  }
+  .feedback-trigger:hover {
+    background: #eef6fc;
+  }
+  @media (max-width: 768px) {
+    .feedback-trigger{
+      position:relative;
+      margin-top:30px;
+    }
   }
   /* =========================================
     CONTENEUR LEAFLET
@@ -637,34 +678,16 @@
   /* =========================================
     BOUTONS
   ========================================= */
-  .btn {
-    display: inline-flex;
+  .buttons {
+    display:flex;
+    justify-content: end;
     align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 12px 18px;
-    border: none;
-    border-radius: 8px;
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background-color 0.2s ease;
-  }
-  .btn-primary {
-    background: #287a57;
-    color: white;
+    gap: 15px;
   }
   .reset {
     display:flex;
     justify-content: center;
     margin-top: 30px;
-  }
-  .btn-primary:hover:not(:disabled) {
-    background: #206448;
-  }
-  .btn:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
   }
   /* =========================================
     MARQUEURS LEAFLET NUMÉROTÉS
@@ -765,6 +788,31 @@
   }
   :deep(.poi-apartment strong) {
     color: #253547;
+  }    
+  /* =========================================
+    PLEIN ECRAN
+  ========================================= */
+  :deep(.leaflet-fullscreen-button) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    background: white;
+    color: #333;
+    border: 2px solid rgba(0, 0, 0, 0.2);
+    border-radius: 4px;
+    font-size: 24px;
+    font-weight: 400;
+    cursor: pointer;
+  }
+  :deep(.leaflet-fullscreen-button:hover) {
+    background: #f4f4f4;
+  }
+  .leaflet-map:fullscreen {
+    width: 100vw;
+    height: 100vh;
+    border-radius: 0;
   }
   /* =========================================
     RESPONSIVE TABLETTE
@@ -780,12 +828,6 @@
     .filters-panel {
       padding: 18px;
     }
-    .page-header {
-      margin-bottom: 16px;
-    }
-    .page-header h1 {
-      font-size: 24px;
-    }
   }
   /* =========================================
     RESPONSIVE MOBILE
@@ -795,18 +837,6 @@
       height: auto;
       min-height: 100dvh;
       padding: 14px;
-    }
-    .page-header {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 14px;
-      margin-bottom: 16px;
-    }
-    .page-header h1 {
-      font-size: 22px;
-    }
-    .page-header .btn {
-      width: 100%;
     }
     .map-layout {
       display: flex;

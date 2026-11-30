@@ -1,8 +1,9 @@
 @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Open+Sans:wght@300;400;500;600;700;800&display=swap');
 html,
 body,
 #app {
-  font-family: 'Roboto', sans-serif;
+  font-family: 'Open Sans', sans-serif;
 }
 button,
 input,
@@ -10,3 +11,132 @@ select,
 textarea {
   font-family: inherit;
 }
+body {
+  margin: 0;
+  padding: 0;
+  background-color:#ffffff;
+  color:#30277e;
+}
+ /* COMMON CSS */
+ .page-header {
+   display: flex;
+   justify-content: space-between;
+   align-items: center;
+   gap: 0;
+   flex-shrink: 0;
+ }
+ .page-header h1 {
+   margin: 0 0 6px;
+   font-size: 28px;
+   color:#009fe3;
+   font-weight: 700;
+ }
+ .page-header p {
+   margin: 0;
+   color: #718096;
+   font-size: larger;
+   font-weight: bolder;
+ }
+ .page-header img {
+   display: block;
+   width: auto;
+   height: 70px;
+   max-width: 180px;
+   object-fit: contain;
+   flex-shrink: 0;
+ }
+ .back-link {
+   text-decoration: none;
+   color: #009fe3;
+   font-weight: 700;
+ }
+ .form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.form-group label {
+  font-size: 14px;
+  font-weight: 600;
+}
+.form-group input,
+.form-group select {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid #d6dde5;
+  border-radius: 8px;
+  font: inherit;
+  background: white;
+  color: inherit;
+  box-sizing: border-box;
+}
+.form-group input:focus,
+.form-group select:focus {
+  outline: 2px solid #287a57;
+  outline-offset: 1px;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 18px;
+  border: none;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+.btn-primary {
+  background:#009fe3;
+  color: white;
+}
+.btn-secondary {
+  background: #009fe3;
+  color: white;
+  opacity: 0.7;
+  width:100%;
+
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.btn-primary:hover:not(:disabled) {
+  background: #30277e;
+}
+ /* =========================================
+    RESPONSIVE TABLETTE
+  ========================================= */
+ @media (max-width: 1024px) {
+   .page-header {
+     margin-bottom: 16px;
+   }
+   .page-header h1 {
+     font-size: 24px;
+   }
+ }
+ @media (min-width: 769px) {
+   .page-header img {
+     margin-bottom: 15px;
+   }
+ }
+ /* =========================================
+    RESPONSIVE MOBILE
+  ========================================= */
+ @media (max-width: 768px) {
+   .page-header {
+     flex-direction: column;
+     align-items: flex-start;
+     gap: 14px;
+     margin-bottom: 16px;
+   }
+   .page-header h1 {
+     font-size: 22px;
+   }
+   .page-header .btn {
+     width: 100%;
+   }
+ }

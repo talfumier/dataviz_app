@@ -6,6 +6,7 @@
     readExcel,
     updateExcel,
     generateExcel,
+    getDateSuffix
   } from '@/services/excelService'
   import { publishPois } from '@/services/publicationService'
 
@@ -147,7 +148,6 @@
         `${stats.value.newGeocodes} nouveaux géocodés, ` +
         `${stats.value.toCheck} à vérifier.`
       )
-      console.table(pois.value)
     } catch (err) {
       stage.value = 'selection'
       excelData.value = null
@@ -175,7 +175,7 @@
     if ('showSaveFilePicker' in window) {
       try {
         fileHandle = await window.showSaveFilePicker({
-          suggestedName: file.value?.name || 'poi_data.xlsx',
+          suggestedName: `poi_data_${getDateSuffix()}.xlsx`,
           types: [
             {
               description: 'Classeur Excel',
@@ -291,13 +291,8 @@
 <template>
   <div class="import-page">
     <header class="page-header">
-      <div>
-        <h1>Import des points d'intérêt</h1>
-        <div class="title">
-          <img src="../assets/logo.jpg" alt="logo_HH">
-          <p>HHSG - DATAVIZ</p>
-        </div>
-      </div>
+        <img src="../assets/logo.jpg" alt="logo_HH">
+        <h1>HHSG - Mise à jour des données</h1>
       <RouterLink to="/map" class="back-link">
         ← Retour à la carte
       </RouterLink>
@@ -333,7 +328,7 @@
             </button>
           </div>
         </form>
-        <p v-if="otpError" class="auth-error">
+        <p v-if="otpError" class="auth-error error">
           {{ otpError }}
         </p>
       </div>
@@ -352,7 +347,7 @@
         </div>
         <div class="upload-zone">
           <span class="upload-icon">📊</span>
-          <label for="excel-file" class="upload-label">
+          <label for="excel-file" class="btn btn-primary">
             Choisir un fichier Excel
           </label>
           <input
@@ -434,13 +429,14 @@
             </p>
           </div>
         </div>
+        <div class="card-button">
         <button
           class="btn btn-primary"
           :disabled="treatment || stage !== 'geocodage_termine'"
           @click="saveExcel"
         >
           Enregistrer le fichier Excel
-        </button>
+        </button></div>
         <p v-if="messages.excel.success" class="success" role="status">
           {{ messages.excel.success }}
         </p>
@@ -479,71 +475,14 @@
 
 <style scoped>
   .import-page {
-    min-height: 100vh;
     padding: 24px;
-    background: #f5f7f8;
-    color: #253547;
   }
   .page-header {
     max-width: 950px;
-    margin: 0 auto 28px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 20px;
-  }
-  .page-header h1 {
-    margin: 0 0 6px;
-    font-size: 28px;
-  }
-  .page-header p {
-    margin: 0;
-    color: #718096;
-    font-size: larger;
-    font-weight: bolder;
-  }
-  div.title {
-    display:flex;
-    align-items: center;
-    gap:15px;
-  }
-  .page-header img {
-      display: block;
-      width: auto;
-      height: 60px;
-      max-width: 180px;
-      object-fit: contain;
-      flex-shrink: 0;
-  }
-  .back-link {
-    text-decoration: none;
-    color: #287a57;
-    font-weight: 600;
+    margin: 0 auto;
   }
   .form-group {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin-bottom: 20px;
     max-width: 200px;
-  }
-  .form-group label {
-    font-size: 14px;
-    font-weight: 600;
-  }
-  .form-group input {
-    width: 100%;
-    padding: 11px 12px;
-    border: 1px solid #d6dde5;
-    border-radius: 8px;
-    font: inherit;
-    background: white;
-    color: inherit;
-    box-sizing: border-box;
-  }
-  .form-group input:focus {
-    outline: 2px solid #287a57;
-    outline-offset: 1px;
   }
   .content {
     max-width: 950px;
@@ -553,16 +492,16 @@
     gap: 20px;
   }
   .card {
-    background: white;
+    background: #f8eee3;
     border: 1px solid #e3e8ee;
-    padding: 28px;
+    padding: 15px;
     border-radius: 12px;
   }
   .section-heading {
     display: flex;
     align-items: flex-start;
     gap: 16px;
-    margin-bottom: 24px;
+    margin-bottom: 10px;
   }
   .step-number {
     display: grid;
@@ -570,8 +509,8 @@
     min-width: 36px;
     height: 36px;
     border-radius: 50%;
-    background: #e0f1e8;
-    color: #287a57;
+    background: #C6DFE4;
+    color: #30277e;
     font-weight: 700;
   }
   .section-heading h2 {
@@ -586,7 +525,7 @@
   .upload-zone {
     border: 2px dashed #ccd8d2;
     border-radius: 12px;
-    padding: 32px;
+    padding: 10px 32px;
     text-align: center;
     background: #f8fbf9;
   }
@@ -594,15 +533,6 @@
     display: block;
     font-size: 36px;
     margin-bottom: 14px;
-  }
-  .upload-label {
-    display: inline-block;
-    background: #287a57;
-    color: white;
-    padding: 12px 18px;
-    border-radius: 8px;
-    font-weight: 600;
-    cursor: pointer;
   }
   .upload-zone input {
     position: absolute;
@@ -615,30 +545,13 @@
     color: #718096;
     font-size: 14px;
     overflow-wrap: anywhere;
-  }
-  .btn {
-    padding: 12px 18px;
-    border: none;
-    border-radius: 8px;
-    cursor: pointer;
-    font: inherit;
-    font-weight: 600;
-  }
-  .btn-primary {
-    background: #287a57;
-    color: white;
-  }
+  }  
   form .btn-primary {
     margin-top: 10px;
   }
-  .btn-secondary {
-    background: #e0f1e8;
-    color: #287a57;
-  }
-  .btn:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-  }
+  .card:nth-child(n+2) .btn-primary  {
+    margin-left:50px;
+  } 
   .progress-section {
     margin-top: 24px;
   }
@@ -691,10 +604,6 @@
   @media (max-width: 768px) {
     .import-page {
       padding: 14px;
-    }
-    .page-header {
-      flex-direction: column;
-      align-items: flex-start;
     }
     .card {
       padding: 20px;

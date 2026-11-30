@@ -3,6 +3,7 @@ import { verifyTotp, createSession, sessionCookie, isSameOrigin } from '../lib/a
 export const config = {
   // Utilisé par netlify functions pour limiter le nombre de tentatives de connexion
   rateLimit: {
+    path: '/.netlify/functions/verify-otp',
     action: 'rate_limit',
     windowLimit: 5,
     windowSize: 60,
