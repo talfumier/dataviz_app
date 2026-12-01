@@ -293,13 +293,37 @@
     const city = document.createElement('span')
     city.textContent = `${group.codePostal} ${group.commune}`
     cityRow.appendChild(city)
-    // Bouton Street View
+    // Bouton Street View with Pegman icon
     const streetViewButton = document.createElement('button')
     streetViewButton.type = 'button'
     streetViewButton.className = 'streetview-link'
     streetViewButton.title = 'Voir dans Google Street View'
     streetViewButton.setAttribute('aria-label', streetViewButton.title)
-    streetViewButton.textContent = '⛛'
+    streetViewButton.innerHTML = `
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="22"
+        height="22"
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden="true"
+      >
+        <circle cx="12" cy="4" r="3" fill="#F4B400"/>
+        <path
+          d="M8 9 L16 9 L18 16 L15 17 L14 22 L10 22 L9 17 L6 16 Z"
+          fill="#F4B400"
+          stroke="#C58B00"
+          stroke-width="0.8"
+          stroke-linejoin="round"
+        />
+        <path
+          d="M8 10 L5 15 M16 10 L19 15"
+          stroke="#F4B400"
+          stroke-width="3"
+          stroke-linecap="round"
+        />
+      </svg>
+    `
     streetViewButton.addEventListener('click', () => {
       openStreetView(group.latitude, group.longitude)
     })
@@ -359,16 +383,6 @@
 
     window.open(url.toString(), '_blank', 'noopener,noreferrer')
   }
-  const streetViewButton = `
-    <button
-      type="button"
-      class="streetview-link"
-      title="Voir dans Google Street View"
-      aria-label="Voir dans Google Street View"
-    >
-      ⛛
-    </button>
-  `
   function displayMarkers() {
     if (!map || !markersLayer) return
     // Supprimer les anciens marqueurs
@@ -808,7 +822,6 @@
     align-items: center;
     gap: 8px;
   }
-
   :deep(.streetview-link) {
     display: inline-flex;
     align-items: center;
@@ -816,12 +829,14 @@
     padding: 2px;
     border: none;
     background: transparent;
-    color: #2a81cb;
     cursor: pointer;
   }
-
-  :deep(.streetview-link:hover) {
-    color: #1768ad;
+  :deep(.streetview-link svg) {
+    display: block;
+    transition: transform 0.2s ease;
+  }
+  :deep(.streetview-link:hover svg) {
+    transform: scale(1.15);
   }
   :deep(.poi-count) {
     text-align: center;
