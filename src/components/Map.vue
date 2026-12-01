@@ -300,29 +300,12 @@
     streetViewButton.title = 'Voir dans Google Street View'
     streetViewButton.setAttribute('aria-label', streetViewButton.title)
     streetViewButton.innerHTML = `
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
+     <img
+        src="/pegman.png"
+        alt=""
         width="22"
         height="22"
-        viewBox="0 0 24 24"
-        fill="none"
-        aria-hidden="true"
-      >
-        <circle cx="12" cy="4" r="3" fill="#F4B400"/>
-        <path
-          d="M8 9 L16 9 L18 16 L15 17 L14 22 L10 22 L9 17 L6 16 Z"
-          fill="#F4B400"
-          stroke="#C58B00"
-          stroke-width="0.8"
-          stroke-linejoin="round"
-        />
-        <path
-          d="M8 10 L5 15 M16 10 L19 15"
-          stroke="#F4B400"
-          stroke-width="3"
-          stroke-linecap="round"
-        />
-      </svg>
+      />
     `
     streetViewButton.addEventListener('click', () => {
       openStreetView(group.latitude, group.longitude)
@@ -837,6 +820,22 @@
   }
   :deep(.streetview-link:hover svg) {
     transform: scale(1.15);
+  }
+  :deep(.streetview-link img) {
+    display: block;
+    width: 22px;
+    height: 22px;
+    object-fit: contain;
+    transition: transform 0.25s ease;
+    transform-origin: center bottom;
+  }
+  :deep(.streetview-link:hover img) {
+    animation: pegman-wiggle 0.5s ease-in-out;
+  }
+  @keyframes pegman-wiggle {
+    0%   { transform: rotate(0deg) scale(1); }
+    50%  { transform: rotate(-15deg) scale(1.2); }
+    100% { transform: rotate(0deg) scale(1); }
   }
   :deep(.poi-count) {
     text-align: center;
