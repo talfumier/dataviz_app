@@ -280,17 +280,36 @@
     container.className = 'poi-group-popup'
     // En-tête : adresse du bâtiment
     const header = document.createElement('div')
+    header.className = 'poi-title-container'
     const title = document.createElement('strong')
     title.className = 'poi-title'
-    title.textContent = [
-      `${group.adresse}
-      ${group.codePostal} ${group.commune}`
-    ].filter(Boolean).join('') || 'Adresse non renseignée'
+    // Adresse
+    const adresse = document.createElement('div')
+    adresse.textContent = group.adresse || 'Adresse non renseignée'
+    title.appendChild(adresse)
+    // Ligne ville + Street View
+    const cityRow = document.createElement('div')
+    cityRow.className = 'poi-city-row'
+    const city = document.createElement('span')
+    city.textContent = `${group.codePostal} ${group.commune}`
+    cityRow.appendChild(city)
+    // Bouton Street View
+    const streetViewButton = document.createElement('button')
+    streetViewButton.type = 'button'
+    streetViewButton.className = 'streetview-link'
+    streetViewButton.title = 'Voir dans Google Street View'
+    streetViewButton.setAttribute('aria-label', streetViewButton.title)
+    streetViewButton.textContent = '⛛'
+    streetViewButton.addEventListener('click', () => {
+      openStreetView(group.latitude, group.longitude)
+    })
+    cityRow.appendChild(streetViewButton)
+    title.appendChild(cityRow)
     header.appendChild(title)
+    // Nombre d'appartements
     const count = document.createElement('p')
     count.className = 'poi-count'
-    count.textContent =
-      `${group.appartements.length} appartement(s)`
+    count.textContent = `${group.appartements.length} appartement(s)`
     header.appendChild(count)
     container.appendChild(header)
     // Zone défilante pour les appartements
@@ -332,6 +351,24 @@
     container.appendChild(scrollArea)
     return container
   }  
+  function openStreetView(lat, lng) {
+    const url = new URL('https://www.google.com/maps/@?api=1')
+
+    url.searchParams.set('map_action', 'pano')
+    url.searchParams.set('viewpoint', `${lat},${lng}`)
+
+    window.open(url.toString(), '_blank', 'noopener,noreferrer')
+  }
+  const streetViewButton = `
+    <button
+      type="button"
+      class="streetview-link"
+      title="Voir dans Google Street View"
+      aria-label="Voir dans Google Street View"
+    >
+      ⛛
+    </button>
+  `
   function displayMarkers() {
     if (!map || !markersLayer) return
     // Supprimer les anciens marqueurs
@@ -765,6 +802,26 @@
     margin: 0 auto;
     white-space: pre-line;
     text-align: center;
+  }
+  :deep(.poi-city-row) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  :deep(.streetview-link) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px;
+    border: none;
+    background: transparent;
+    color: #2a81cb;
+    cursor: pointer;
+  }
+
+  :deep(.streetview-link:hover) {
+    color: #1768ad;
   }
   :deep(.poi-count) {
     text-align: center;
