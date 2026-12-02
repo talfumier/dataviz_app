@@ -187,7 +187,7 @@
           >
             Annuler
           </button>
-          <button type="submit" class="btn-send" :disabled="sending">
+          <button type="submit" class="btn-send" :disabled="sending || subject.length==0 || email.length<10 || description.length<10">
             {{ sending ? 'Envoi en cours...' : 'Envoyer' }}
           </button>
         </div>
@@ -215,7 +215,6 @@
     padding: 20px;
     background: rgba(0, 0, 0, 0.55);
   }
-
   .feedback-modal {
     position: relative;
     width: 100%;
@@ -228,7 +227,6 @@
     color: #242424;
     box-shadow: 0 10px 35px rgba(0, 0, 0, 0.2);
   }
-
   .feedback-header {
     display: flex;
     justify-content: space-between;
@@ -236,30 +234,25 @@
     gap: 16px;
     margin-bottom: 20px;
   }
-
   .feedback-header h2 {
     margin: 0;
     font-size: 1.15rem;
   }
-
   .feedback-close {
     border: none;
     background: transparent;
     font-size: 28px;
     cursor: pointer;
   }
-
   .feedback-form {
     display: flex;
     flex-direction: column;
     gap: 10px;
   }
-
   .feedback-form label {
     font-weight: 600;
     font-size: 0.9rem;
   }
-
   .feedback-form select,
   .feedback-form input,
   .feedback-form textarea {
@@ -272,18 +265,15 @@
     background: white;
     color: #242424;
   }
-
   .feedback-form textarea {
     resize: vertical;
   }
-
   .feedback-actions {
     display: flex;
     justify-content: flex-end;
     gap: 12px;
     margin-top: 12px;
   }
-
   .btn-cancel,
   .btn-send {
     padding: 10px 18px;
@@ -291,37 +281,30 @@
     cursor: pointer;
     font: inherit;
   }
-
   .btn-cancel {
     background: white;
     color: #333;
     border: 1px solid #aaa;
   }
-
   .btn-send {
     background: #2a81cb;
     color: white;
     border: 1px solid #2a81cb;
   }
-
   button:disabled {
     opacity: 0.6;
     cursor: not-allowed;
   }
-
   .feedback-message {
     margin: 10px 0 0;
     font-size: 0.9rem;
   }
-
   .feedback-message.success {
     color: #176b3a;
   }
-
   .feedback-message.error {
     color: #b42318;
   }
-
   .feedback-honeypot {
     position: absolute;
     left: -9999px;
