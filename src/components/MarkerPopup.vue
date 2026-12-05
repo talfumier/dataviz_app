@@ -1,4 +1,3 @@
-
 <script setup>
   import { computed } from 'vue'
   import pegmanIcon from '@/assets/pegman.png'
@@ -75,8 +74,8 @@
           </button>
         </div>
       </div>
-      <p class="poi-count">
-        {{ `${group.appartements.length} logement${group.appartements.length>1?"s":""}` }}
+      <p v-if="group.appartements.length>1" class="poi-count">
+        {{ `${group.appartements.length} logements` }}
       </p>
     </div>
     <div class="poi-scroll-list">
@@ -88,12 +87,24 @@
         <p v-if="hasValue(poi.id)">
           <strong>ID :</strong> {{ poi.id }}
         </p>
+        <div class="details" v-if="hasValue(poi.adresse2) || hasValue(poi.etage)">
+          <strong>Détails :</strong>
+          <span>{{ `${poi.adresse2?poi.adresse2:''}`}}{{ `${poi.adresse2 && poi.etage?' - ':''}` }}{{ `${poi.etage?poi.etage:''}`}}</span>
+        </div>
         <p v-if="hasValue(poi.type)">
           <strong>Type :</strong> {{ poi.type }}
         </p>
         <p v-if="hasSurface(poi.surfaceH)">
           <strong>Surface habitable :</strong>
           {{ poi.surfaceH }} m²
+        </p>
+        <p v-if="poi.statut_loc">
+          <strong>Statut :</strong>
+          {{ poi.statut_loc }}
+        </p>
+        <p v-if="poi.id_famille">
+          <strong>Famille :</strong>
+          {{ poi.id_famille }}
         </p>
         <p v-if="hasValue(poi.typeProp)">
           <strong>Propriétaire :</strong> {{ poi.typeProp }}
@@ -127,6 +138,14 @@
     display: flex;
     align-items: center;
     gap: 8px;
+  }
+  .details {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+  }
+  .details strong {
+    flex-shrink: 0;
   }
   .streetview-link {
     display: inline-flex;

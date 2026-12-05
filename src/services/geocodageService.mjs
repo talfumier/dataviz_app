@@ -37,7 +37,10 @@ async function geocodeAddress(address) {
     addressIGN: feature.properties?.label ?? '',
   }
 }
-export async function geocodePois(pois, onProgress) {
+export async function geocodePois(pois, existing, onProgress) {
+  function hasExistingCoordinates(id) {
+    return existing.data.find((item) => item.id === id)
+  }
   const results = []
   const stats = {
     total: pois.length,
@@ -46,14 +49,18 @@ export async function geocodePois(pois, onProgress) {
     toCheck: 0,
   }
   for (const [index, original] of pois.entries()) {
+    const existingPoi = hasExistingCoordinates(original.id)
     const poi = { ...original }
-    if (hasValidCoordinates(poi)) {
-      // On préserve les coordonnées déjà présentes
+    if (existingPoi) {
+      // On préserve les coordonnées déjà présentes dans le .csv
+      poi.latitude = existingPoi.latitude
+      poi.longitude = existingPoi.longitude
+      poi.scoreGeo = existingPoi.scoreGeo
+      poi.statutGeo = 'OK'
       stats.existingGeocodes++
     } else {
       const address = buildAddress(poi)
-      // Une recherche sans adresse suffisamment précise
-      // serait peu fiable.
+      // Une recherche sans adresse suffisamment précise serait peu fiable.
       if (!poi.adresse?.trim() || !poi.commune?.trim()) {
         poi.statutGeo = 'A_VERIFIER - Adresse incomplète'
         stats.toCheck++

@@ -7,7 +7,6 @@
     onUnmounted,
     createApp
   } from 'vue'
-  import Papa from 'papaparse'
   import L from 'leaflet'
   import 'leaflet/dist/leaflet.css'
   import markerIcon from 'leaflet/dist/images/marker-icon.png'
@@ -16,7 +15,8 @@
   import { checkAuth } from '@/services/authService.mjs'
   import SidePanel from './SidePanel.vue'
   import MarkerPopup from './MarkerPopup.vue'
-  
+  import { loadCsv } from '../../netlify/functions/get-pois.mjs'
+    
   const defaultIcon = L.icon({
     iconUrl: markerIcon,
     iconRetinaUrl: markerIcon2x,
@@ -32,6 +32,7 @@
   const pois=ref([])
   const search = ref('')
   const type = ref('')
+  const status=ref('')
   const owner=ref('')
   const loading = ref(false)
   const error = ref('')
@@ -48,6 +49,18 @@
       })),
     ]
   }) 
+   const statuses = computed(() => {
+    const values = new Set(
+      pois.value.map(poi => poi.statut_loc).filter(Boolean)
+    )
+    return [
+      { value: '', label: 'Tous les statuts' },
+      ...Array.from(values).sort().map(value => ({
+        value,
+        label: value,
+      })),
+    ]
+  })  
   const owners = computed(() => {
     const values = new Set(
       pois.value.map(poi => poi.typeProp).filter(Boolean)
@@ -61,29 +74,35 @@
     ]
   })  
   const filteredPois = computed(() => {
-    const query = search.value.trim().toLowerCase()
+    const keys = (search.value ?? '')     //comma separated string
+    .toLowerCase()
+    .split(',')
+    .map(word => word.trim())
+    .filter(Boolean)
     return pois.value.filter(poi => {
-      // Recherche sur plusieurs champs
+      // Filtre par mots clés
       const searchableText = [
         poi.id,
+        poi.id_famille,
         poi.adresse,
         poi.codePostal,
         poi.commune,
-        poi.type,
-        poi.typeProp,
       ]
         .map(value => String(value ?? ''))
         .join(' ')
         .toLowerCase()
       const matchSearch =
-        !query || searchableText.includes(query)
+        !keys.length || keys.some(key => searchableText.includes(key))
       // Filtre par type
       const matchType =
         !type.value || poi.type === type.value
+      // Filtre par statut
+      const matchStatus =
+        !status.value || poi.statut_loc === status.value
       // Filtre par type de propriétaire
       const matchOwner =
         !owner.value || poi.typeProp === owner.value
-      return matchSearch && matchType && matchOwner
+      return matchSearch && matchType && matchStatus && matchOwner
     })
   })
   watch(filteredPois, () => {
@@ -172,129 +191,11 @@
     if (loading.value) return
     loading.value = true
     error.value = ''
-    try {
-      // 1. Récupération du CSV depuis Netlify Blobs
-      const response = await fetch(
-        '/.netlify/functions/get-pois', //GET method is default
-        { cache: 'no-store' }
-      )
-      if (!response.ok) {
-        throw new Error(
-          `Erreur de loading des POI : HTTP ${response.status}`
-        )
-      }
-      // 2. Lecture du contenu CSV
-      const csv = await response.text()
-      // 3. Conversion CSV → objets JavaScript
-      const result = Papa.parse(csv, {
-        header: true,
-        skipEmptyLines: true,
-      })
-      if (result.errors.length > 0) {
-        throw new Error('Le fichier CSV contient des erreurs')
-      }
-      // 4. Conversion des données
-      pois.value = result.data
-        .map((row, index) => {
-          const latitude = Number(
-            String(row.Latitude ?? '').replace(',', '.')
-          )
-          const longitude = Number(
-            String(row.Longitude ?? '').replace(',', '.')
-          )
-          const surfaceH =
-            String(row.SurfaceH ?? '').trim() !== ''
-              ? Number(
-                  String(row.SurfaceH).replace(',', '.')
-                )
-              : null
-          return {
-            id: row.ID ?? '',
-            adresse: row.Adresse ?? '',
-            codePostal: row.CodePostal ?? '',
-            commune: row.Commune ?? '',
-            latitude,
-            longitude,
-            type: row.Type ?? '',
-            surfaceH,
-            typeProp: row.TypeProp ?? '',
-          }
-        })
-        // Conserver seulement les coordonnées valides
-        .filter(poi =>
-          Number.isFinite(poi.latitude) &&
-          Number.isFinite(poi.longitude) &&
-          poi.latitude >= -90 &&
-          poi.latitude <= 90 &&
-          poi.longitude >= -180 &&
-          poi.longitude <= 180
-        )
-    } catch (err) {
-      error.value = err.message
-      console.error('Erreur updateMap :', err)
-    } finally {
-      loading.value = false
-    }
+    const result=await loadCsv()
+    if(!result.error) pois.value=result.data
+    else error.value = result.error
+    loading.value = false
   }  
-  function displayMarkers() {
-    if (!map || !markersLayer) return
-    // Supprimer les anciens marqueurs
-    markersLayer.clearLayers()
-    // Regrouper les POI filtrés par adresse
-    const groups = groupPoisByAddress(filteredPois.value)
-    const bounds = []
-    for (const group of groups) {
-      const position = [
-        group.latitude,
-        group.longitude,
-      ]
-      const count = group.appartements.length
-      // Icône standard pour un seul POI,
-      // icône numérotée pour plusieurs appartements.
-      const icon = count === 1
-        ? defaultIcon
-        : L.divIcon({
-            className: 'poi-count-icon',
-            html: `<span>${count}</span>`,
-            iconSize: [38, 38],
-            iconAnchor: [19, 19],
-            popupAnchor: [0, -20],
-          })
-      const marker = L.marker(position, { icon })
-      let pinned = false
-      marker.bindPopup(() => createGroupPopup(group, marker))
-      // Survol : affichage temporaire
-      marker.on('mouseover', () => {
-        if (!pinned) {
-          marker.openPopup()
-        }
-      })
-      // Sortie du marqueur : fermer sauf si épinglé
-      marker.on('mouseout', () => {
-        if (!pinned) {
-          marker.closePopup()
-        }
-      })
-      // Clic : rendre la popup permanente
-      marker.on('click', () => {
-        pinned = true
-        marker.openPopup()
-      })
-      // Fermeture : désépingler
-      marker.on('popupclose', () => {
-        pinned = false
-      })
-      marker.addTo(markersLayer)
-      bounds.push(position)
-    }
-    // Ajuster le zoom selon les adresses visibles
-    if (bounds.length > 0) {
-      map.fitBounds(bounds, {
-        padding: [30, 30],
-        maxZoom: 15,
-      })
-    }
-  }
   // poi grouping
   function groupPoisByAddress(poisList) {
     const groups = new Map()
@@ -321,6 +222,7 @@
           adresse: poi.adresse,
           codePostal: poi.codePostal,
           commune: poi.commune,
+          pinned:false,
           appartements: [],
         })
       }
@@ -339,6 +241,70 @@
       popupApp.unmount()
     })
     return container
+  }  
+  function displayMarkers() {
+    if (!map || !markersLayer) return
+    // Supprimer les anciens marqueurs
+    markersLayer.clearLayers()
+    // Regrouper les POI filtrés par adresse
+    const groups = groupPoisByAddress(filteredPois.value)
+    const bounds = []
+    for (const group of groups) {
+      const position = [
+        group.latitude,
+        group.longitude,
+      ]
+      const count = group.appartements.length
+      // Icône standard pour un seul POI,
+      // icône numérotée pour plusieurs appartements.
+      const icon = count === 1
+        ? defaultIcon
+        : L.divIcon({
+            className: 'poi-count-icon',
+            html: `<span>${count}</span>`,
+            iconSize: [38, 38],
+            iconAnchor: [19, 19],
+            popupAnchor: [0, -20],
+          })
+      const marker = L.marker(position, { icon })
+      marker.bindPopup(() => createGroupPopup(group, marker), {
+        autoClose: false,
+        closeOnClick: false,
+        closeOnEscapeKey: false,
+        autoPan: false,
+      })
+      // Survol : affichage temporaire
+      marker.on('mouseover', () => {      
+        if (!group.pinned) {
+          marker.openPopup()
+        }
+      })
+      // Clic : rendre la popup permanente
+      marker.on('click', () => 
+      {  
+        group.pinned = true        
+        marker.openPopup()  
+      })
+      // Sortie du marqueur : fermer sauf si épinglé
+      marker.on('mouseout', () => {
+        if (!group.pinned) {
+          marker.closePopup()
+        }
+      })
+      // Fermeture : désépingler
+      marker.on('popupclose', () => {
+        group.pinned = false
+      })
+      marker.addTo(markersLayer)
+      bounds.push(position)
+    }
+    // Ajuster le zoom selon les adresses visibles
+    if (bounds.length > 0) {
+      map.fitBounds(bounds, {
+        padding: [30, 30],
+        maxZoom: 15,
+      })
+    }
   }
   // full screen
   function addFullscreenControl() {
@@ -435,9 +401,11 @@
         <SidePanel
           v-model:search="search"
           v-model:type="type"
+          v-model:status="status"
           v-model:owner="owner"
           :types
           :owners
+          :statuses
           :n="filteredPois.length"
           :N="pois.length"
           :loading

@@ -11,8 +11,12 @@ export async function publishPois(pois) {
     validPois.map((poi) => ({
       ID: poi.id,
       Adresse: poi.adresse,
+      Adresse2: poi.adresse2,
+      Etage: poi.etage,
       CodePostal: poi.codePostal,
       Commune: poi.commune,
+      StatutLoc: poi.statut_loc,
+      IDFamille: poi.id_famille,
       Latitude: poi.latitude,
       Longitude: poi.longitude,
       Type: poi.type ?? '',

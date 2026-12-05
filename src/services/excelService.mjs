@@ -1,18 +1,25 @@
 import ExcelJS from 'exceljs'
 
-const REQUIRED_COLUMNS = [
-  'ID',
-  'Adresse',
-  'CodePostal',
-  'Commune',
-  'Latitude',
-  'Longitude',
-  'ScoreGeo',
-  'StatutGeo',
-  'Type',
-  'SurfaceH',
-  'TypeProp',
-]
+const REQUIRED_COLUMNS = {
+  300: [
+    'ID',
+    'IDFamille',
+    'Adresse',
+    'Adresse2',
+    'Etage',
+    'CodePostal',
+    'Commune',
+    'StatutLoc',
+    'Latitude',
+    'Longitude',
+    'ScoreGeo',
+    'StatutGeo',
+    'Type',
+    'SurfaceH',
+    'TypeProp',
+  ],
+  400: ['ID', 'IDFamille'],
+}
 // Convertir la valeur d'une cellule Excel
 function cellValue(cell) {
   const value = cell.value
@@ -61,14 +68,18 @@ export function getDateSuffix() {
 const COLUMN_ALIASES = {
   ID: ['ID', 'ID logement', 'Identifiant', 'N°', 'Numéro'],
   Adresse: ['Rue', 'Adresse', 'Adresse logement'],
+  Adresse2: ['Complément', 'Complément adresse'],
+  Etage: ['Etage'],
   CodePostal: ['CodePostal', 'Code postal', 'CP'],
   Commune: ['Commune', 'Ville'],
+  StatutLoc: ['StatutLoc', 'Etat de la location'],
+  IDFamille: ['IDFamille', 'N° de famille'],
   Latitude: ['Latitude', 'Lat'],
   Longitude: ['Longitude', 'Lon', 'Lng'],
   ScoreGeo: ['ScoreGeo', 'Score géocodage'],
   StatutGeo: ['StatutGeo', 'Statut géocodage'],
   Type: ['Type', 'Type logement'],
-  SurfaceH: ['SurfaceH', 'Surface habitable', 'Surface habit'],
+  SurfaceH: ['SurfaceH', 'Surf. habit.', 'Surface habitable', 'Surface habit'],
   TypeProp: ['TypeProp', 'Type de propriétaire'],
 }
 function normalizeName(value) {
@@ -105,7 +116,7 @@ function normalizeColumns(worksheet) {
   headerRow.commit()
 }
 // 1. Lecture du fichier Excel
-export async function readExcel(file) {
+export async function readExcel(file, cs) {
   if (!file?.name?.toLowerCase().endsWith('.xlsx')) {
     throw new Error('Le fichier doit être au format .xlsx')
   }
@@ -127,7 +138,7 @@ export async function readExcel(file) {
     if (name) columns[name] = index
   })
   // Vérifier les colonnes nécessaires
-  for (const name of REQUIRED_COLUMNS) {
+  for (const name of REQUIRED_COLUMNS[cs]) {
     if (!columns[name.toLowerCase()]) {
       throw new Error(`Colonne Excel manquante : ${name}`)
     }
@@ -137,36 +148,73 @@ export async function readExcel(file) {
     const index = columns[name.toLowerCase()]
     return index ? cellValue(row.getCell(index)) : ''
   }
-  const pois = []
+  const data = []
+  let record = null
   worksheet.eachRow((row, rowNumber) => {
     if (rowNumber === 1) return
     const id = String(getValue(row, 'ID')).trim()
     if (!id) return
-    const poi = {
-      rowNumber,
-      id,
-      adresse: String(getValue(row, 'Adresse')).trim(),
-      codePostal: String(getValue(row, 'CodePostal')).trim(),
-      commune: String(getValue(row, 'Commune')).trim(),
-      latitude: toNumber(getValue(row, 'Latitude')),
-      longitude: toNumber(getValue(row, 'Longitude')),
-      scoreGeo: toNumber(getValue(row, 'ScoreGeo')),
-      statutGeo: String(getValue(row, 'StatutGeo')).trim(),
-      type: String(getValue(row, 'Type')).trim(),
-      surfaceH: toNumber(getValue(row, 'SurfaceH')),
-      typeProp: String(getValue(row, 'TypeProp')).trim(),
+    switch (cs) {
+      case 300:
+        record = {
+          rowNumber,
+          id,
+          adresse: String(getValue(row, 'Adresse')).trim(),
+          adresse2: String(getValue(row, 'Adresse2')).trim(),
+          etage: String(getValue(row, 'Etage')).trim(),
+          codePostal: String(getValue(row, 'CodePostal')).trim(),
+          commune: String(getValue(row, 'Commune')).trim(),
+          statut_loc: String(getValue(row, 'StatutLoc')).trim(),
+          latitude: toNumber(getValue(row, 'Latitude')),
+          longitude: toNumber(getValue(row, 'Longitude')),
+          scoreGeo: toNumber(getValue(row, 'ScoreGeo')),
+          statutGeo: String(getValue(row, 'StatutGeo')).trim(),
+          type: String(getValue(row, 'Type')).trim(),
+          surfaceH: toNumber(getValue(row, 'SurfaceH')),
+          typeProp: String(getValue(row, 'TypeProp')).trim(),
+        }
+        break
+      case 400:
+        record = {
+          rowNumber,
+          id,
+          id_famille: String(getValue(row, 'IDFamille')).trim(),
+        }
     }
-    pois.push(poi)
+    data.push(record)
   })
   return {
     workbook,
     worksheet,
     columns,
-    pois,
+    data,
   }
 }
-// 2. Mise à jour des cellules après géocodage
+// 2. Mise à jour des cellules et suppression colonnes inutiles après géocodage
+function removeExtraColumns(data) {
+  const { worksheet, columns } = data
+  const required = new Set(REQUIRED_COLUMNS[300].map((name) => name.trim().toLowerCase()))
+  // Supprimer les colonnes inutiles de droite à gauche
+  for (let i = worksheet.columnCount; i >= 1; i--) {
+    const header = worksheet.getCell(1, i).text.trim().toLowerCase()
+    if (!required.has(header)) {
+      worksheet.spliceColumns(i, 1)
+    }
+  }
+  // Vider l'objet columns
+  for (const key of Object.keys(columns)) {
+    delete columns[key]
+  }
+  // Reconstruire columns avec les nouveaux indices
+  for (let i = 1; i <= worksheet.columnCount; i++) {
+    const header = worksheet.getCell(1, i).text.trim().toLowerCase()
+    if (header) {
+      columns[header] = i
+    }
+  }
+}
 export function updateExcel(data, pois) {
+  removeExtraColumns(data)
   const { worksheet, columns } = data
   function setValue(rowNumber, columnName, value) {
     const index = columns[columnName.toLowerCase()]
@@ -190,6 +238,9 @@ export function updateExcel(data, pois) {
     }
     if (poi.statutGeo) {
       setValue(poi.rowNumber, 'StatutGeo', poi.statutGeo)
+    }
+    if (poi.id_famille) {
+      setValue(poi.rowNumber, 'IDFamille', poi.id_famille)
     }
   }
   return data

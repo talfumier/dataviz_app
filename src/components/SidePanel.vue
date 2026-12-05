@@ -5,16 +5,19 @@
   defineProps({
     types:{type:Object},
     owners:{type:Object},
+    statuses:{type:Object},
     n:{type:Number}, // count of filteredPois
     N:{type:Number}, // count of pois
     loading:{type:Boolean}
   })
   const search = defineModel('search')
   const type = defineModel('type')
+  const status=defineModel('status')
   const owner = defineModel('owner')  
   function resetFilters() {
     search.value = ''
     type.value = ''
+    status.value=''
     owner.value = ''
   }    
   const showFeedbackForm = ref(false)
@@ -29,7 +32,7 @@
       id="search"
       v-model="search"
       type="search"
-      placeholder="ID, adresse ..."
+      placeholder="ID, N° famille, adresse ..."
     />
   </div>
   <div class="form-group">
@@ -43,7 +46,19 @@
         {{ item.label }}
       </option>
     </select>
-  </div>        
+  </div>     
+  <div class="form-group">
+    <label for="statutLoc">Statut</label>
+    <select id="statutLoc" v-model="status">
+      <option
+        v-for="item in statuses"
+        :key="item.value"
+        :value="item.value"
+      >
+        {{ item.label }}
+      </option>
+    </select>
+  </div>   
   <div class="form-group">
     <label for="typeProp">Propriétaire</label>
     <select id="typeProp" v-model="owner">

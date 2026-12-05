@@ -9,6 +9,7 @@
     getDateSuffix
   } from '@/services/excelService'
   import { publishPois } from '@/services/publicationService'
+import { loadCsv } from '../../netlify/functions/get-pois.mjs'
 
   // Authentication through totp code
   const authenticated = ref(false)
@@ -52,13 +53,14 @@
     }
   })
   // Data file selection, geocoding, saving to Excel, publication
-  const file = ref(null)
+  const file= ref({300:null,400:null})
   const excelData = shallowRef(null)    //shallowRef évite que Vue transforme les objets internes du classeur ExcelJS en objets réactifs
   const treatment = ref(false)
   const progress = ref(0)
   const stage = ref('selection')
   const excelSaved = ref(false)
   const pois = ref([])
+  const occupants = ref([])
 
   const messages = ref({
     selection: { success: '', error: '' },
@@ -80,62 +82,96 @@
       }
     }
   }
-
   const stats = ref({
     total: 0,
     existingGeocodes: 0,
     newGeocodes: 0,
     toCheck: 0,
   })
-
-  const fileName = computed(() =>
-    file.value?.name || 'Aucun fichier sélectionné'
-  )
-
-  async function selectFile(event) {
-    if (!(await isAuthValid())) return    //Check session still active (not expired)
-    pois.value = []
-    excelData.value = null
-    excelSaved.value = false
-    file.value = event.target.files?.[0] ?? null
-    progress.value = 0
-    stage.value = 'selection'
-    clearMessages()
-    stats.value = {
-      total: 0,
-      existingGeocodes: 0,
-      newGeocodes: 0,
-      toCheck: 0,
+  const fileName = computed(() => {
+    return {
+      300: file.value[300]?.name || 'Aucun fichier sélectionné',
+      400: file.value[400]?.name || 'Aucun fichier sélectionné'
     }
-
-    if (file.value) {
+  })
+  async function selectFile(event,cs) {
+    if (!(await isAuthValid())) return    //Check session still active (not expired)  
+    file.value[cs] = event.target.files?.[0] ?? null  
+    if(file.value[300] && !fileName.value[300].includes('extract_300')) {
+      setMessage(
+        'selection',
+        'error',
+        'Nom du 1er fichier doit contenir : extract_300'
+      )
+      return
+    }
+    if(file.value[400] && !fileName.value[400].includes('extract_400')) {
+      setMessage(
+        'selection',
+        'error',
+        'Nom du 2e fichier doit contenir : extract_400'
+      )
+      return
+    }
+    switch(cs){
+      case 300:
+        if (file.value[300]){
+          pois.value = []
+          excelData.value = null
+          progress.value = 0
+          clearMessages()
+          stats.value = {
+            total: 0,
+            existingGeocodes: 0,
+            newGeocodes: 0,
+            toCheck: 0,
+          }
+        }
+        break
+      case 400:
+        if (file.value[400]) {
+          occupants.value=[]          
+        }
+    }
+    if(file.value[300] && file.value[400]) {
       setMessage(
         'selection',
         'success',
-        `Fichier sélectionné : ${file.value.name}`
+        `2 fichiers sélectionnés : ${file.value[300].name} | ${file.value[400].name}`
       )
+      stage.value='geocodage'
     }
   }  
   async function launchGeocoding() {
     if (!(await isAuthValid())) return    //Check session still active (not expired)
-    if (!file.value || treatment.value) return
+    if (!file.value[300] || !file.value[400] || treatment.value) return
     treatment.value = true
     progress.value = 0
     setMessage('geocoding', 'success', '')
     try {
-      // 1. Lecture de l'Excel
-      const data = await readExcel(file.value)
-      excelData.value = data
+      // 1. Lecture des fichiers source et des pois valides déjà existants
+      const data={}
+      let res=await readExcel(file.value[300],300)
+      data[300]=res
+      excelData.value=res
+      res=await readExcel(file.value[400],400)
+      data[400]=res
+      const existing=await loadCsv()
       // 2. Géocodage IGN
       const result = await geocodePois(
-        data.pois,
+        data[300].data,
+        existing,
         ({ percentage, stats: currentStats }) => {
           progress.value = percentage
           stats.value = currentStats
         }
       )
-      // 3. Stockage des résultats
+      // 3. Ajout des id famille et Stockage des résultats
       pois.value = result.pois
+      pois.value.forEach(poi => {
+        const fam_ids = data[400].data.filter(row => row.id === poi.id)
+        poi.id_famille = fam_ids.length >= 1?fam_ids.map(item => item.id_famille).join(','):'NIL'
+      })  
       stats.value = result.stats
       // 4. Géocodage terminé
       progress.value = 100
@@ -304,8 +340,8 @@
       <div v-else-if="!authenticated" class="auth-panel">
         <h2>Accès administrateur DATAVIZ</h2>
         <p>
-          Saisissez le code à 6 chiffres affiché dans
-          votre application OTP (téléphone portable).
+          Saisissez le code à 6 chiffres généré par
+          votre application OTP (validité 30 mn).
         </p>
         <form @submit.prevent="authenticate">
           <div class="form-group">
@@ -338,25 +374,40 @@
         <div class="section-heading">
           <span class="step-number">1</span>
           <div>
-            <h2>Sélection du fichier Excel</h2>
-            <p>
-              Sélectionner le fichier poi_data.xlsx
-              depuis OneDrive.
-            </p>
+            <h2>Sélection des fichiers Excel sources depuis OneDrive</h2>
           </div>
         </div>
-        <div class="upload-zone">
-          <span class="upload-icon">📊</span>
-          <label for="excel-file" class="btn btn-primary">
-            Choisir un fichier Excel
-          </label>
-          <input
-            id="excel-file"
-            type="file"
-            accept=".xlsx"
-            @change="selectFile"
-          />
-          <p class="filename">{{ fileName }}</p>
+        <div class="upload-container">        
+          <div class="upload-zone">
+            <span class="upload-icon">📊</span>
+            <label for="excel-file1" class="btn btn-primary">
+              Choisir le fichier 'extract_300...'
+            </label>
+            <input
+              id="excel-file1"
+              type="file"
+              accept=".xlsx"
+              @change="(event) => {
+                selectFile(event,300)
+              }"
+            />
+            <p class="filename">{{ fileName[300] }}</p>
+          </div>        
+          <div class="upload-zone">
+            <span class="upload-icon">📊</span>
+            <label for="excel-file2" class="btn btn-primary">
+              Choisir le fichier 'extract_400...'
+            </label>
+            <input
+              id="excel-file2"
+              type="file"
+              accept=".xlsx"
+              @change="(event) => {
+                selectFile(event,400)
+              }"
+            />
+            <p class="filename">{{ fileName[400] }}</p>
+          </div>
         </div>
         <p v-if="messages.selection.success" class="success" role="status">
           {{ messages.selection.success }}
@@ -378,7 +429,7 @@
         </div>
         <button
           class="btn btn-primary"
-          :disabled="!file || treatment || stage !== 'selection'"
+          :disabled="messages.selection.error || treatment || stage !== 'geocodage'"
           @click="launchGeocoding"
         >
           Lancer le géocodage
@@ -497,6 +548,9 @@
     padding: 15px;
     border-radius: 12px;
   }
+  .card.step1 {
+    display:flex;
+  }
   .section-heading {
     display: flex;
     align-items: flex-start;
@@ -521,6 +575,11 @@
     margin: 0;
     line-height: 1.5;
     color: #718096;
+  }
+  .upload-container {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content:space-evenly;
   }
   .upload-zone {
     border: 2px dashed #ccd8d2;
