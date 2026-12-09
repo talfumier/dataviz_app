@@ -2,6 +2,11 @@ import { hasValidCoordinates } from './excelService'
 
 const IGN_API = 'https://data.geopf.fr/geocodage/search'
 const MIN_SCORE = 0.85
+const verified_IDs = [
+  //manually verified adresses in extract_400.xlsx (initially rejected < MIN_SCORE)
+  38343, 9473, 3235, 3227, 18741, 14759, 4749, 16131, 3244, 3219, 13600, 5472, 9285, 4862, 17820,
+  16266, 4861,
+]
 const DELAY_MS = 300
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -39,7 +44,7 @@ async function geocodeAddress(address) {
 }
 export async function geocodePois(pois, existing, onProgress) {
   function hasExistingCoordinates(id) {
-    return existing.data.find((item) => item.id === id)
+    return existing.find((item) => item.id === id)
   }
   const results = []
   const stats = {
@@ -76,7 +81,10 @@ export async function geocodePois(pois, existing, onProgress) {
               latitude: result.latitude,
               longitude: result.longitude,
             }
-            if (result.scoreGeo >= MIN_SCORE && hasValidCoordinates(candidate)) {
+            if (
+              (result.scoreGeo >= MIN_SCORE || verified_IDs.includes(Number(poi.id))) &&
+              hasValidCoordinates(candidate)
+            ) {
               poi.latitude = result.latitude
               poi.longitude = result.longitude
               poi.statutGeo = 'OK'

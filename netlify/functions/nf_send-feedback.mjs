@@ -1,6 +1,6 @@
 export const config = {
   //limite de trois requêtes par minute par IP et domaine
-  path: '/api/feedback', //point d'accès personnalisé remplace /.netlify/functions/send-feedback
+  path: '/api/feedback', //point d'accès personnalisé remplace /netlify/functions/nf_send-feedback
   rateLimit: {
     action: 'rate_limit',
     windowLimit: 3,

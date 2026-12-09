@@ -17,6 +17,8 @@ export async function publishPois(pois) {
       Commune: poi.commune,
       StatutLoc: poi.statut_loc,
       IDFamille: poi.id_famille,
+      NomFamille: poi.nom_famille,
+      TelFamille: poi.tel_famille,
       Latitude: poi.latitude,
       Longitude: poi.longitude,
       Type: poi.type ?? '',
@@ -25,7 +27,7 @@ export async function publishPois(pois) {
     })),
   )
   // Envoyer le CSV à Netlify
-  const response = await fetch('/.netlify/functions/upload-pois', {
+  const response = await fetch('/.netlify/functions/nf_upload-pois', {
     method: 'POST',
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',

@@ -1,9 +1,14 @@
 import { getStore } from '@netlify/blobs'
-import { verifyTotp, createSession, sessionCookie, isSameOrigin } from '../lib/auth.mjs'
+import {
+  nf_verifyTotp,
+  nf_createSession,
+  nf_sessionCookie,
+  nf_isSameOrigin,
+} from '../lib/nf_utilities.mjs'
 export const config = {
   // Utilisé par netlify functions pour limiter le nombre de tentatives de connexion
   rateLimit: {
-    path: '/.netlify/functions/verify-otp',
+    path: '/.netlify/functions/nf_verify-otp',
     action: 'rate_limit',
     windowLimit: 5,
     windowSize: 60,
@@ -17,20 +22,20 @@ export default async (request) => {
       status: 405,
     })
   }
-  if (!isSameOrigin(request)) {
+  if (!nf_isSameOrigin(request)) {
     return new Response('Origine non autorisée', {
       status: 403,
     })
   }
   try {
-    const { code } = await request.json()
-    const timeStep = verifyTotp(code)
+    const { code, role } = await request.json()
+    const timeStep = nf_verifyTotp(role, code)
     if (timeStep === null) {
       return new Response('Code TOTP invalide', {
         status: 401,
       })
     }
-    const session = createSession()
+    const session = nf_createSession(role)
     const store = getStore({
       name: 'dataviz',
       region: 'eu-central-1',
@@ -47,7 +52,7 @@ export default async (request) => {
       { authenticated: true },
       {
         headers: {
-          'Set-Cookie': sessionCookie(request, session),
+          'Set-Cookie': nf_sessionCookie(role, request, session),
           'Cache-Control': 'no-store',
         },
       },

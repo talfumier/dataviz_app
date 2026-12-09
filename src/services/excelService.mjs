@@ -4,6 +4,8 @@ const REQUIRED_COLUMNS = {
   300: [
     'ID',
     'IDFamille',
+    'NomFamille',
+    'TelFamille',
     'Adresse',
     'Adresse2',
     'Etage',
@@ -74,6 +76,8 @@ const COLUMN_ALIASES = {
   Commune: ['Commune', 'Ville'],
   StatutLoc: ['StatutLoc', 'Etat de la location'],
   IDFamille: ['IDFamille', 'N° de famille'],
+  NomFamille: ['NomFamille', 'Nom famille'],
+  TelFamille: ['TelFamille', 'Téléphone', 'Telephone'],
   Latitude: ['Latitude', 'Lat'],
   Longitude: ['Longitude', 'Lon', 'Lng'],
   ScoreGeo: ['ScoreGeo', 'Score géocodage'],
@@ -159,6 +163,8 @@ export async function readExcel(file, cs) {
         record = {
           rowNumber,
           id,
+          nom_famille: String(getValue(row, 'NomFamille')).trim(),
+          tel_famille: String(getValue(row, 'TelFamille')).trim(),
           adresse: String(getValue(row, 'Adresse')).trim(),
           adresse2: String(getValue(row, 'Adresse2')).trim(),
           etage: String(getValue(row, 'Etage')).trim(),

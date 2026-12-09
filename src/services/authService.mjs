@@ -1,16 +1,15 @@
 const API_BASE = '/.netlify/functions'
 //Netlify expose automatiquement les fonctions à travers une URL commençant par /.netlify/functions/.
-// ex: http://localhost:8888/.netlify/functions/verify-otp
-export async function verifyOtp(code) {
-  const response = await fetch(`${API_BASE}/verify-otp`, {
-    //see verify-otp.mjs (point d'accès personnalisé)
-    //
+// ex: http://localhost:8888/.netlify/functions/nf_verify-otp
+export async function verifyOtp(role, code) {
+  const response = await fetch(`${API_BASE}/nf_verify-otp`, {
+    //see nf_verify-otp.mjs (point d'accès personnalisé)
     method: 'POST',
     credentials: 'same-origin',
     headers: {
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ code }),
+    body: JSON.stringify({ role, code }),
   })
   if (!response.ok) {
     if (response.status === 429) {
@@ -27,13 +26,13 @@ export async function verifyOtp(code) {
   return response.json()
 }
 export async function checkAuth() {
-  const response = await fetch(`${API_BASE}/auth-status`, {
+  //session is not expired
+  const response = await fetch(`${API_BASE}/nf_auth-status`, {
     credentials: 'same-origin',
     cache: 'no-store',
   })
   if (!response.ok) {
     throw new Error('Vérification de session impossible.')
   }
-  const data = await response.json()
-  return data.authenticated === true
+  return response.json()
 }

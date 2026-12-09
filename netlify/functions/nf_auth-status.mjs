@@ -1,4 +1,4 @@
-import { isAuthenticated } from '../lib/auth.mjs'
+import { nf_getSession } from '../lib/nf_utilities.mjs'
 // Cette fonction permettra à Vue de savoir si une session est déjà active, par exemple après un rafraîchissement de la page.
 export default async (request) => {
   if (request.method !== 'GET') {
@@ -6,8 +6,12 @@ export default async (request) => {
       status: 405,
     })
   }
+  const result = nf_getSession(request)
   return Response.json(
-    { authenticated: isAuthenticated(request) },
+    {
+      authenticated: result !== null,
+      role: result?.role ?? null,
+    },
     { headers: { 'Cache-Control': 'no-store' } },
   )
 }

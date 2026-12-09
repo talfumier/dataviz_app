@@ -1,4 +1,4 @@
-import { isAuthenticated, isSameOrigin } from '../lib/auth.mjs'
+import { nf_isAuthenticated, nf_isSameOrigin } from '../lib/nf_utilities.mjs'
 import { getStore } from '@netlify/blobs'
 import Papa from 'papaparse'
 
@@ -6,12 +6,13 @@ const MAX_SIZE = 1024 * 1024
 const MAX_POIS = 5000
 
 export default async function handler(request) {
-  if (!isSameOrigin(request)) {
+  if (!nf_isSameOrigin(request)) {
     return new Response('Origine non autorisée', {
       status: 403,
     })
   }
-  if (!isAuthenticated(request)) {
+  const valid = nf_isAuthenticated(request)
+  if (!valid.authenticated || valid.role !== 'admin') {
     return new Response('Session absente ou expirée', {
       status: 401,
     })

@@ -75,7 +75,7 @@
     }
     sending.value = true
     try {
-      const response = await fetch('/api/feedback', {   //ref send-feedback.mjs (point d'accès personnalisé)
+      const response = await fetch('/api/feedback', {   //ref nf_send-feedback.mjs (point d'accès personnalisé)
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
@@ -90,7 +90,7 @@
       const result = await response.json()
       if (response.status === 429) {
         throw new Error(
-          'Trop de tentatives. Veuillez réessayer dans quelques instants.'  //ref send-feedback.mj (limite de trois requêtes par minute par IP et domaine)
+          'Trop de tentatives. Veuillez réessayer dans quelques instants.'  //ref nf_send-feedback.mjs (limite de trois requêtes par minute par IP et domaine)
         )
       }
       if (!response.ok) {

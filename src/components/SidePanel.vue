@@ -8,6 +8,7 @@
     statuses:{type:Object},
     n:{type:Number}, // count of filteredPois
     N:{type:Number}, // count of pois
+    role:{type:String},
     loading:{type:Boolean}
   })
   const search = defineModel('search')
@@ -32,7 +33,7 @@
       id="search"
       v-model="search"
       type="search"
-      placeholder="ID, N° famille, adresse ..."
+      :placeholder="`ID, N° famille, ${role==='private'?'nom, ':''}adresse ...`"
     />
   </div>
   <div class="form-group">
