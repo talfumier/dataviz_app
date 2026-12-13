@@ -1,26 +1,61 @@
-import { getStore } from '@netlify/blobs'
+import { sql } from '../lib/nf_database.mjs'
+import { nf_isAuthenticated } from '../lib/nf_utilities.mjs'
 export default async function handler(request) {
   if (request.method !== 'GET') {
     return new Response('Méthode non autorisée', {
       status: 405,
     })
   }
-  const store = getStore({
-    name: 'dataviz',
-    region: 'eu-central-1',
-  })
-  const csv = await store.get('pois.csv', {
-    consistency: 'strong',
-  })
-  if (csv === null) {
-    return new Response('Aucun CSV publié', {
-      status: 404,
-    })
-  }
-  return new Response(csv, {
-    headers: {
-      'Content-Type': 'text/csv; charset=utf-8',
-      'Cache-Control': 'no-store',
-    },
+  const params = new URL(request.url).searchParams
+  const role = params.get('role')
+
+  const pois = await sql`
+    SELECT
+      l."idLogement" AS id,
+      l.adresse,
+      l.adresse2,
+      l.etage,
+      l.codepostal AS "codePostal",
+      l.commune,
+      l.statutloc AS statut_loc,
+      l.latitude,
+      l.longitude,
+      l.type,
+      l.surfaceh AS "surfaceH",
+      l.typeprop AS "typeProp",
+      f."idFamille" AS id_famille,
+      f.nomfamille AS nom_famille,
+      f.telephone AS tel_famille
+    FROM public.tlogement AS l
+    LEFT JOIN public.tlogement_famille AS lf
+      ON l."idLogement" = lf."idLogement"
+    LEFT JOIN public.tfamille AS f
+      ON lf."idFamille" = f."idFamille"
+  `
+  const auth = nf_isAuthenticated(request)
+  const privateAccess = auth.authenticated && ['admin', 'private'].includes(role)
+  const data = pois.map((poi) => ({
+    id: poi.id,
+    adresse: poi.adresse,
+    codePostal: poi.codePostal,
+    commune: poi.commune,
+    statut_loc: poi.statut_loc,
+    latitude: poi.latitude,
+    longitude: poi.longitude,
+    type: poi.type,
+    surfaceH: poi.surfaceH,
+    typeProp: poi.typeProp,
+    ...(privateAccess
+      ? {
+          adresse2: poi.adresse2,
+          etage: poi.etage,
+          id_famille: poi.id_famille,
+          nom_famille: poi.nom_famille,
+          tel_famille: poi.tel_famille,
+        }
+      : {}),
+  }))
+  return Response.json(data, {
+    headers: { 'Cache-Control': 'no-store' },
   })
 }

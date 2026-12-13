@@ -16,7 +16,7 @@
   import { checkAuth } from '@/services/authService.mjs'
   import SidePanel from './SidePanel.vue'
   import MarkerPopup from './MarkerPopup.vue'
-  import { loadCsv } from '../services/poiService.mjs'
+  import { loadData } from '../services/poiService.mjs'
   import LoginPanel from './LoginPanel.vue'
 
   const url_role = computed(() => useRoute().name.includes('private')?'private':'public')
@@ -211,7 +211,7 @@
     if (loading.value) return
     loading.value = true
     error.value = ''
-    const result=await loadCsv(url_role.value,authenticated.value)
+    const result=await loadData(url_role.value)
     if(!result.error) pois.value=result.data
     else error.value = result.error
     loading.value = false

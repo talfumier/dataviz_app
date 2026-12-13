@@ -33,7 +33,7 @@
       id="search"
       v-model="search"
       type="search"
-      :placeholder="`ID, N° famille, ${role==='private'?'nom, ':''}adresse ...`"
+      :placeholder="`ID, ${role==='private'?'N° famille, nom, ':''}adresse ...`"
     />
   </div>
   <div class="form-group">

@@ -2,7 +2,7 @@
   import { ref, shallowRef, computed, onMounted } from 'vue'
   import { checkAuth } from '@/services/authService'
   import LoginPanel from './LoginPanel.vue'
-  import { geocodePois } from '@/services/geocodageService'
+  import { geocodePois,loadExistingGeocodes } from '@/services/geocodageService'
   import {
     readExcel,
     updateExcel,
@@ -10,7 +10,6 @@
     getDateSuffix
   } from '@/services/excelService'
   import { publishPois } from '@/services/publicationService'
-  import { loadCsv } from '../services/poiService.mjs'
 
   // Authentication through totp code in LoginPanel.vue
   const authenticated = ref(false)
@@ -144,7 +143,7 @@
       excelData.value=res
       res=await readExcel(file.value[400],400)
       data[400]=res
-      const existing=await loadCsv('private',true)
+      const existing=await loadExistingGeocodes()
       // 2. Géocodage IGN
       const result = await geocodePois(
         data[300].data,
@@ -444,7 +443,7 @@
           :disabled="treatment || stage !== 'geocodage_termine'"
           @click="saveExcel"
         >
-          Enregistrer le fichier Excel
+          Enregistrer le fichier
         </button></div>
         <p v-if="messages.excel.success" class="success" role="status">
           {{ messages.excel.success }}
@@ -457,10 +456,9 @@
         <div class="section-heading">
           <span class="step-number">4</span>
           <div>
-            <h2>Publication cartographique</h2>
+            <h2>Publication des données</h2>
             <p>
-              Conversion des POI en CSV et publication
-              dans Netlify Blobs.
+              Conversion en CSV et mise à jour de la base de données.
             </p>
           </div>
         </div>
@@ -469,7 +467,7 @@
           :disabled="treatment || stage !== 'excel_enregistre'"
           @click="publishNetlify"
         >
-          Publier les POI sur Netlify
+          Publier les POI
         </button>
         <p v-if="messages.publication.success" class="success" role="status">
           {{ messages.publication.success }}
@@ -530,6 +528,9 @@
     margin: 0;
     line-height: 1.5;
     color: #718096;
+  }
+  button {
+    min-width: 200px;
   }
   .upload-container {
     display: flex;

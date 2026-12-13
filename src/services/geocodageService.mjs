@@ -1,6 +1,7 @@
 import { hasValidCoordinates } from './excelService'
 
 const IGN_API = 'https://data.geopf.fr/geocodage/search'
+const TIMEOUT_MS = 10000
 const MIN_SCORE = 0.85
 const verified_IDs = [
   //manually verified adresses in extract_400.xlsx (initially rejected < MIN_SCORE)
@@ -20,20 +21,21 @@ async function geocodeAddress(address) {
   const url = new URL(IGN_API)
   url.searchParams.set('q', address)
   url.searchParams.set('limit', '1')
-  const response = await fetch(url)
+
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  })
+
   if (!response.ok) {
     throw new Error(`IGN : erreur HTTP ${response.status}`)
   }
   const data = await response.json()
   const feature = data.features?.[0]
-
   if (!feature) return null
-
   const coordinates = feature.geometry?.coordinates
   if (!Array.isArray(coordinates) || coordinates.length < 2) {
     return null
   }
-
   const [longitude, latitude] = coordinates
   return {
     latitude: Number(latitude),
@@ -41,6 +43,20 @@ async function geocodeAddress(address) {
     scoreGeo: Number(feature.properties?.score ?? 0),
     addressIGN: feature.properties?.label ?? '',
   }
+}
+export async function loadExistingGeocodes() {
+  const output = { data: [], error: null }
+  try {
+    const response = await fetch('/.netlify/functions/nf_get-geocodes', { cache: 'no-store' })
+    if (!response.ok) {
+      throw new Error(`Erreur de loading des géocodes : HTTP ${response.status}`)
+    }
+    output.data = await response.json()
+  } catch (err) {
+    output.error = err.message
+    console.error('Erreur loadExistingGeocodes :', err)
+  }
+  return output
 }
 export async function geocodePois(pois, existing, onProgress) {
   function hasExistingCoordinates(id) {
@@ -100,6 +116,8 @@ export async function geocodePois(pois, existing, onProgress) {
           }
         } catch (error) {
           poi.statutGeo = `ERREUR_API - ${error.message}`
+          poi.latitude = null
+          poi.longitude = null
           stats.toCheck++
         }
         await sleep(DELAY_MS)

@@ -24,9 +24,11 @@ export async function publishPois(pois) {
       Type: poi.type ?? '',
       SurfaceH: poi.surfaceH ?? '',
       TypeProp: poi.typeProp ?? '',
+      ScoreGeo: poi.scoreGeo ?? '',
+      StatutGeo: poi.statutGeo ?? '',
     })),
   )
-  // Envoyer le CSV à Netlify
+  // Publier le CSV sur PostgreSQL (timport_pois)
   const response = await fetch('/.netlify/functions/nf_upload-pois', {
     method: 'POST',
     headers: {
