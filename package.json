@@ -10,6 +10,7 @@
     "format": "prettier --write --experimental-cli src/"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
     "@netlify/blobs": "^11.1.11",
     "exceljs": "^4.4.0",
     "leaflet": "^1.9.4",

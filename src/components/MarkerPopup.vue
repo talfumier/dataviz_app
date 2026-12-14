@@ -102,9 +102,9 @@
           <strong>Statut :</strong>
           {{ poi.statut_loc }}
         </p>
-        <p v-if="poi.id_famille">
+        <p v-if="poi.id_famille" class="details"> 
           <strong>Famille :</strong>
-          {{ poi.id_famille }}
+          {{ poi.id_famille }}{{ `${poi.nom_famille?', ':''}${poi.nom_famille?poi.nom_famille:''}`}}{{ `${poi.tel_famille?', ':''}${poi.tel_famille?poi.tel_famille.replace(/\s/g, ''):''}`}}
         </p>
         <p v-if="hasValue(poi.typeProp)">
           <strong>Propriétaire :</strong> {{ poi.typeProp }}

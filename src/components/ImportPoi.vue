@@ -1,7 +1,8 @@
 <script setup>
   import { ref, shallowRef, computed, onMounted } from 'vue'
-  import { verifyOtp, checkAuth } from '@/services/authService'
-  import { geocodePois } from '@/services/geocodageService'
+  import { checkAuth } from '@/services/authService'
+  import LoginPanel from './LoginPanel.vue'
+  import { geocodePois,loadExistingGeocodes } from '@/services/geocodageService'
   import {
     readExcel,
     updateExcel,
@@ -9,34 +10,21 @@
     getDateSuffix
   } from '@/services/excelService'
   import { publishPois } from '@/services/publicationService'
-import { loadCsv } from '../../netlify/functions/get-pois.mjs'
 
-  // Authentication through totp code
+  // Authentication through totp code in LoginPanel.vue
   const authenticated = ref(false)
   const checkingAuth = ref(true)
-  const otpCode = ref('')
-  const otpError = ref('')
-  const authenticating = ref(false)
-  async function authenticate() {
-    otpError.value = ''
-    authenticating.value = true
+  const otpError=ref('')
+  const source_ts=ref(null)
+  
+  async function isAuthValid() {    // Check if authentication is still valid (session is not expired AND role='admin')
     try {
-      await verifyOtp(otpCode.value)
-      authenticated.value = true
-      otpCode.value = ''
-    } catch (error) {
-      otpError.value = error.message
-    } finally {
-      authenticating.value = false
-    }
-  }
-  async function isAuthValid() {    // Check if authentication is still valid (session is not expired)
-    try {
-      const valid = await checkAuth()
-      if (!valid) {
-        authenticated.value = false
+      const valid = await checkAuth()  
+      if (!valid.authenticated || valid.role!=='admin') {
+        authenticated.value = false   
         return false
       }
+      authenticated.value =true
       return true
     } catch (error) {
       console.error('Erreur vérification session :', error)
@@ -45,7 +33,7 @@ import { loadCsv } from '../../netlify/functions/get-pois.mjs'
   }
   onMounted(async () => {
     try {
-      authenticated.value = await checkAuth()
+      await isAuthValid()
     } catch {
       otpError.value = 'Impossible de vérifier la session.'
     } finally {
@@ -95,7 +83,7 @@ import { loadCsv } from '../../netlify/functions/get-pois.mjs'
     }
   })
   async function selectFile(event,cs) {
-    if (!(await isAuthValid())) return    //Check session still active (not expired)  
+    if (!(await isAuthValid())) return    //Check session still active (not expired AND role='admin')  
     file.value[cs] = event.target.files?.[0] ?? null  
     if(file.value[300] && !fileName.value[300].includes('extract_300')) {
       setMessage(
@@ -143,7 +131,7 @@ import { loadCsv } from '../../netlify/functions/get-pois.mjs'
     }
   }  
   async function launchGeocoding() {
-    if (!(await isAuthValid())) return    //Check session still active (not expired)
+    if (!(await isAuthValid())) return    //Check session still active (not expired AND role='admin')
     if (!file.value[300] || !file.value[400] || treatment.value) return
     treatment.value = true
     progress.value = 0
@@ -153,14 +141,15 @@ import { loadCsv } from '../../netlify/functions/get-pois.mjs'
       const data={}
       let res=await readExcel(file.value[300],300)
       data[300]=res
+      source_ts.value=res.source_ts
       excelData.value=res
       res=await readExcel(file.value[400],400)
       data[400]=res
-      const existing=await loadCsv()
+      const existing=await loadExistingGeocodes()
       // 2. Géocodage IGN
       const result = await geocodePois(
         data[300].data,
-        existing,
+        existing.data,
         ({ percentage, stats: currentStats }) => {
           progress.value = percentage
           stats.value = currentStats
@@ -198,7 +187,7 @@ import { loadCsv } from '../../netlify/functions/get-pois.mjs'
     }
   }  
   async function saveExcel() {
-    if (!(await isAuthValid())) return    //Check session still active (not expired)
+    if (!(await isAuthValid())) return    //Check session still active (not expired AND role='admin')
     if (
       stage.value !== 'geocodage_termine' ||
       !excelData.value ||
@@ -211,7 +200,7 @@ import { loadCsv } from '../../netlify/functions/get-pois.mjs'
     if ('showSaveFilePicker' in window) {
       try {
         fileHandle = await window.showSaveFilePicker({
-          suggestedName: `poi_data_${getDateSuffix()}.xlsx`,
+          suggestedName: `poi_data_${getDateSuffix(source_ts.value)}.xlsx`,
           types: [
             {
               description: 'Classeur Excel',
@@ -294,7 +283,7 @@ import { loadCsv } from '../../netlify/functions/get-pois.mjs'
     }
   }  
   async function publishNetlify() {    
-    if (!(await isAuthValid())) return    //Check session still active (not expired)
+    if (!(await isAuthValid())) return    //Check session still active (not expired AND role='admin')
     if (
       stage.value !== 'excel_enregistre' ||
       !excelSaved.value ||
@@ -305,7 +294,7 @@ import { loadCsv } from '../../netlify/functions/get-pois.mjs'
     treatment.value = true
     setMessage('publication', 'success', '')
     try {
-      const result = await publishPois(pois.value)
+      const result = await publishPois(pois.value,source_ts.value)
       stage.value = 'publication_terminee'
       setMessage(
         'publication',
@@ -329,46 +318,16 @@ import { loadCsv } from '../../netlify/functions/get-pois.mjs'
     <header class="page-header">
         <img src="../assets/logo.jpg" alt="logo_HH">
         <h1>HHSG - Mise à jour des données</h1>
-      <RouterLink to="/map" class="back-link">
+      <RouterLink to="/map-private" class="back-link">
         ← Retour à la carte
       </RouterLink>
     </header>
-    <section v-if="checkingAuth || !authenticated" class="content card">
-      <div v-if="checkingAuth" class="auth-loading">
-        Vérification de la session...
-      </div>
-      <div v-else-if="!authenticated" class="auth-panel">
-        <h2>Accès administrateur DATAVIZ</h2>
-        <p>
-          Saisissez le code à 6 chiffres généré par
-          votre application OTP (validité 30 mn).
-        </p>
-        <form @submit.prevent="authenticate">
-          <div class="form-group">
-            <input
-              v-model="otpCode"
-              type="text"
-              inputmode="numeric"
-              pattern="[0-9]{6}"
-              maxlength="6"
-              autocomplete="one-time-code"
-              placeholder="* * * * * *"
-              required
-            />
-            <button
-              type="submit"
-              :disabled="authenticating || !/^\d{6}$/.test(otpCode)"
-              class="btn btn-primary"
-            >
-              {{ authenticating ? 'Vérification...' : 'Valider le code' }}
-            </button>
-          </div>
-        </form>
-        <p v-if="otpError" class="auth-error error">
-          {{ otpError }}
-        </p>
-      </div>
-    </section>
+    <LoginPanel v-if="checkingAuth || !authenticated"
+      v-model:checkingAuth="checkingAuth"
+      v-model:authenticated="authenticated"
+      v-model:otpError="otpError"
+      role="admin"
+    ></LoginPanel>
     <main v-else class="content">
       <section class="card">
         <div class="section-heading">
@@ -486,7 +445,7 @@ import { loadCsv } from '../../netlify/functions/get-pois.mjs'
           :disabled="treatment || stage !== 'geocodage_termine'"
           @click="saveExcel"
         >
-          Enregistrer le fichier Excel
+          Enregistrer le fichier
         </button></div>
         <p v-if="messages.excel.success" class="success" role="status">
           {{ messages.excel.success }}
@@ -499,10 +458,9 @@ import { loadCsv } from '../../netlify/functions/get-pois.mjs'
         <div class="section-heading">
           <span class="step-number">4</span>
           <div>
-            <h2>Publication cartographique</h2>
+            <h2>Publication des données</h2>
             <p>
-              Conversion des POI en CSV et publication
-              dans Netlify Blobs.
+              Conversion en CSV et mise à jour de la base de données.
             </p>
           </div>
         </div>
@@ -511,7 +469,7 @@ import { loadCsv } from '../../netlify/functions/get-pois.mjs'
           :disabled="treatment || stage !== 'excel_enregistre'"
           @click="publishNetlify"
         >
-          Publier les POI sur Netlify
+          Publier les POI
         </button>
         <p v-if="messages.publication.success" class="success" role="status">
           {{ messages.publication.success }}
@@ -532,9 +490,6 @@ import { loadCsv } from '../../netlify/functions/get-pois.mjs'
     max-width: 950px;
     margin: 0 auto;
   }
-  .form-group {
-    max-width: 200px;
-  }
   .content {
     max-width: 950px;
     margin: auto;
@@ -543,7 +498,7 @@ import { loadCsv } from '../../netlify/functions/get-pois.mjs'
     gap: 20px;
   }
   .card {
-    background: #f8eee3;
+    background: var(--beige);
     border: 1px solid #e3e8ee;
     padding: 15px;
     border-radius: 12px;
@@ -564,7 +519,7 @@ import { loadCsv } from '../../netlify/functions/get-pois.mjs'
     height: 36px;
     border-radius: 50%;
     background: #C6DFE4;
-    color: #30277e;
+    color: var(--blue);
     font-weight: 700;
   }
   .section-heading h2 {
@@ -575,6 +530,9 @@ import { loadCsv } from '../../netlify/functions/get-pois.mjs'
     margin: 0;
     line-height: 1.5;
     color: #718096;
+  }
+  button {
+    min-width: 200px;
   }
   .upload-container {
     display: flex;

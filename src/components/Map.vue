@@ -7,6 +7,7 @@
     onUnmounted,
     createApp
   } from 'vue'
+  import { useRoute } from 'vue-router'
   import L from 'leaflet'
   import 'leaflet/dist/leaflet.css'
   import markerIcon from 'leaflet/dist/images/marker-icon.png'
@@ -15,7 +16,15 @@
   import { checkAuth } from '@/services/authService.mjs'
   import SidePanel from './SidePanel.vue'
   import MarkerPopup from './MarkerPopup.vue'
-  import { loadCsv } from '../../netlify/functions/get-pois.mjs'
+  import { loadData } from '../services/poiService.mjs'
+  import LoginPanel from './LoginPanel.vue'
+
+  const url_role = computed(() => useRoute().name.includes('private')?'private':'public')
+    // Authentication through totp code in LoginPanel.vue
+  const authenticated = ref(false)
+  const role=ref('')    //authenticated session role
+  const checkingAuth = ref(true)
+  const otpError=ref('')
     
   const defaultIcon = L.icon({
     iconUrl: markerIcon,
@@ -30,6 +39,7 @@
   let map = null
   let markersLayer = null
   const pois=ref([])
+  const maj=ref([])
   const search = ref('')
   const type = ref('')
   const status=ref('')
@@ -88,6 +98,7 @@
         poi.codePostal,
         poi.commune,
       ]
+        .concat(authenticated.value?[poi.nom_famille,poi.tel_famille]:[])
         .map(value => String(value ?? ''))
         .join(' ')
         .toLowerCase()
@@ -108,16 +119,26 @@
   watch(filteredPois, () => {
     displayMarkers()
   })
-  const isAdmin = ref(false)
-  async function checkAdminAuth() {
+  async function setAuth() {    // Set authentication variables
     try {
-      isAdmin.value = await checkAuth()
+      const valid = await checkAuth()
+      if (!valid.authenticated) {
+        authenticated.value = false
+        return 
+      }
+      if (valid.role!=='admin' && valid.role!=='private'){        
+        authenticated.value = false
+        return
+      }
+      authenticated.value=true
+      role.value=valid.role
     } catch (error) {
-      console.error('Erreur vérification admin :', error)
-      isAdmin.value = false
+        console.error('Erreur vérification session :', error)
     }
-  }  
-  onMounted(async() => {
+  }
+  onMounted(async() => {  
+    await setAuth()  //set initial authentication values
+    checkingAuth.value = false
     // Créer la carte, initialement centrée sur Toulouse
     map = L.map(mapContainer.value).setView(
       [43.6045, 1.444],
@@ -174,7 +195,7 @@
     )
     // Charger automatiquement les POI
     updateMap()    
-    await checkAdminAuth()
+    // await checkAdminAuth()
   })
   onUnmounted(() => {
     if (map) {
@@ -191,8 +212,11 @@
     if (loading.value) return
     loading.value = true
     error.value = ''
-    const result=await loadCsv()
-    if(!result.error) pois.value=result.data
+    const result=await loadData(url_role.value)
+    if(!result.error) {
+      pois.value=result.data
+      maj.value=result.maj
+    }
     else error.value = result.error
     loading.value = false
   }  
@@ -378,25 +402,30 @@
   <div class="map-page">
     <header class="page-header">
         <img src="../assets/logo.jpg" alt="logo_HH">
-        <h1>HHSG - Cartographie des logements</h1>
+        <div class="title">
+          <h1>HHSG - Cartographie des logements</h1>
+          <p><strong> Source : </strong>données ISIS - {{ maj.date_source}}</p>
+        </div>        
       <div class="buttons">
-        <RouterLink v-if="isAdmin" to="/import" class="back-link">
+        <RouterLink v-if="role==='admin'" to="/import" class="back-link">
           ← Retour administration
         </RouterLink>
-        <button
-          class="btn btn-primary"
-          :disabled="loading"
+        <button 
+          class="btn btn-primary "
+          :disabled="loading || url_role==='private' && !authenticated"
           @click="updateMap"
         >
           Actualiser la carte
         </button>
       </div> 
-      <p v-if="loading">Chargement des POI...</p>
-      <p v-if="error" class="error" role="alert">
-        {{ error }}
-      </p>
-    </header>
-    <main class="map-layout">
+    </header>    
+    <LoginPanel v-if="url_role==='private' && (checkingAuth || !authenticated)"
+      v-model:checkingAuth="checkingAuth"
+      v-model:authenticated="authenticated"
+      v-model:otpError="otpError"
+      @update-map="updateMap"
+    ></LoginPanel>
+    <main :class="`map-layout ${url_role==='public' || (url_role==='private' && !checkingAuth && authenticated)?'visible':'hidden'}`">
       <aside class="side-panel">
         <SidePanel
           v-model:search="search"
@@ -408,6 +437,7 @@
           :statuses
           :n="filteredPois.length"
           :N="pois.length"
+          :role="url_role"
           :loading
         >
         </SidePanel>
@@ -440,6 +470,17 @@
     box-sizing: border-box;
     padding: 12px;
   }
+  .title {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  div.title p {
+    font-weight: 400;
+    font-size: 18px;
+    text-align: center;
+    font-style: italic;
+  }
   /* =========================================
     ORGANISATION CARTE + FILTRES + FEEDBACK
   ========================================= */
@@ -449,6 +490,12 @@
     gap: 20px;
     flex: 1;
     min-height: 0;
+  }  
+  .map-layout.visible {
+    visibility: visible;
+  }
+  .map-layout.hidden {
+    visibility: hidden;
   }
   aside {
     position: relative;
@@ -472,7 +519,7 @@
     height: 100%;
     min-height: 0;
     z-index: 0;
-  }
+  } 
   /* =========================================
     ÉTATS DE CHARGEMENT / ERREURS
   ========================================= */
@@ -505,7 +552,7 @@
     min-height: 0;
     overflow-y: auto;
     padding: 22px;
-    background: #f8eee3;
+    background: var(--beige);
     border: 1px solid #e3e8ee;
     border-radius: 12px;
     box-sizing: border-box;

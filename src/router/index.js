@@ -16,6 +16,11 @@ const router = createRouter({
       component: Map,
     },
     {
+      path: '/map-private',
+      name: 'map-private',
+      component: Map,
+    },
+    {
       path: '/import',
       name: 'import',
       component: ImportPoi,
