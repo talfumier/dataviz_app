@@ -130,7 +130,7 @@
   }
   .stats strong {
     font-size: 20px;
-    color: #ee7219;
+    color: var(--orange);
   }
   .reset {
     display:flex;

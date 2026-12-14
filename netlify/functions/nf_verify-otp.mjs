@@ -4,6 +4,7 @@ import {
   nf_createSession,
   nf_sessionCookie,
   nf_isSameOrigin,
+  nf_cleanupOTP,
 } from '../lib/nf_utilities.mjs'
 export const config = {
   // Utilisé par netlify functions pour limiter le nombre de tentatives de connexion
@@ -47,6 +48,13 @@ export default async (request) => {
       return new Response('Code TOTP déjà utilisé', {
         status: 409,
       })
+    }
+    // Nettoyage des anciennes clés TOTP (>= 48 h)
+    try {
+      const deleted = await nf_cleanupOTP(store)
+      console.info(`Nettoyage TOTP : ${deleted} clé(s) supprimée(s)`)
+    } catch (error) {
+      console.error('Erreur nettoyage OTP :', error.message)
     }
     return Response.json(
       { authenticated: true },

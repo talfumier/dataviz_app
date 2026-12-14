@@ -39,6 +39,7 @@
   let map = null
   let markersLayer = null
   const pois=ref([])
+  const maj=ref([])
   const search = ref('')
   const type = ref('')
   const status=ref('')
@@ -212,7 +213,10 @@
     loading.value = true
     error.value = ''
     const result=await loadData(url_role.value)
-    if(!result.error) pois.value=result.data
+    if(!result.error) {
+      pois.value=result.data
+      maj.value=result.maj
+    }
     else error.value = result.error
     loading.value = false
   }  
@@ -398,7 +402,10 @@
   <div class="map-page">
     <header class="page-header">
         <img src="../assets/logo.jpg" alt="logo_HH">
-        <h1>HHSG - Cartographie des logements</h1>
+        <div class="title">
+          <h1>HHSG - Cartographie des logements</h1>
+          <p><strong> Source : </strong>données ISIS - {{ maj.date_source}}</p>
+        </div>        
       <div class="buttons">
         <RouterLink v-if="role==='admin'" to="/import" class="back-link">
           ← Retour administration
@@ -411,9 +418,6 @@
           Actualiser la carte
         </button>
       </div> 
-      <p v-if="error" class="error" role="alert">
-        {{ error }}
-      </p>
     </header>    
     <LoginPanel v-if="url_role==='private' && (checkingAuth || !authenticated)"
       v-model:checkingAuth="checkingAuth"
@@ -465,6 +469,17 @@
     flex-direction: column;
     box-sizing: border-box;
     padding: 12px;
+  }
+  .title {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  div.title p {
+    font-weight: 400;
+    font-size: 18px;
+    text-align: center;
+    font-style: italic;
   }
   /* =========================================
     ORGANISATION CARTE + FILTRES + FEEDBACK
@@ -537,7 +552,7 @@
     min-height: 0;
     overflow-y: auto;
     padding: 22px;
-    background: #f8eee3;
+    background: var(--beige);
     border: 1px solid #e3e8ee;
     border-radius: 12px;
     box-sizing: border-box;

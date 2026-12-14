@@ -28,6 +28,7 @@ export default async function handler(request) {
       status: 415,
     })
   }
+  const source_ts = new URL(request.url).searchParams.get('source')
   try {
     const csv = await request.text()
     if (new TextEncoder().encode(csv).length > MAX_SIZE) {
@@ -234,6 +235,10 @@ export default async function handler(request) {
         CROSS JOIN LATERAL
             unnest(string_to_array(i."IDFamille", ',')) AS f(id_famille)
         WHERE UPPER(TRIM(f.id_famille)) NOT IN ('NIL', '');`,
+      // 8. Insertion date des données source dans tmaj
+      sql`
+        INSERT INTO public.tmaj ("date_source")
+        VALUES (TO_TIMESTAMP(${source_ts}));`,
     ])
     return Response.json({
       success: true,

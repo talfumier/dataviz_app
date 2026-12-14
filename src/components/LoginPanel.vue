@@ -85,7 +85,7 @@
     margin-top: 20px;
   }
   .card {
-    background: #f8eee3;
+    background: var(--beige);
     border: 1px solid #e3e8ee;
     padding: 15px;
     border-radius: 12px;
@@ -103,7 +103,7 @@
     max-width: 300px;
   }
   .card {
-    background: #f8eee3;
+    background: var(--beige);
     border: 1px solid #e3e8ee;
     padding: 15px;
     border-radius: 12px;

@@ -150,3 +150,20 @@ export function nf_isSameOrigin(request) {
   const origin = request.headers.get('origin')
   return origin === new URL(request.url).origin
 }
+export async function nf_cleanupOTP(store) {
+  const minTimeStep = Math.floor(Date.now() / 30000) - 5760 //5760 = 48heures * 3600 / 30s
+  const { blobs } = await store.list({
+    prefix: 'auth/used-totp/',
+  })
+  let deleted = 0
+  for (const blob of blobs) {
+    const match = blob.key.match(/\/(\d+)$/)
+    if (!match) continue
+    const timeStep = Number(match[1])
+    if (timeStep <= minTimeStep) {
+      await store.delete(blob.key)
+      deleted++
+    }
+  }
+  return deleted
+}

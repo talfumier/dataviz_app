@@ -15,6 +15,7 @@
   const authenticated = ref(false)
   const checkingAuth = ref(true)
   const otpError=ref('')
+  const source_ts=ref(null)
   
   async function isAuthValid() {    // Check if authentication is still valid (session is not expired AND role='admin')
     try {
@@ -140,6 +141,7 @@
       const data={}
       let res=await readExcel(file.value[300],300)
       data[300]=res
+      source_ts.value=res.source_ts
       excelData.value=res
       res=await readExcel(file.value[400],400)
       data[400]=res
@@ -198,7 +200,7 @@
     if ('showSaveFilePicker' in window) {
       try {
         fileHandle = await window.showSaveFilePicker({
-          suggestedName: `poi_data_${getDateSuffix()}.xlsx`,
+          suggestedName: `poi_data_${getDateSuffix(source_ts.value)}.xlsx`,
           types: [
             {
               description: 'Classeur Excel',
@@ -292,7 +294,7 @@
     treatment.value = true
     setMessage('publication', 'success', '')
     try {
-      const result = await publishPois(pois.value)
+      const result = await publishPois(pois.value,source_ts.value)
       stage.value = 'publication_terminee'
       setMessage(
         'publication',
@@ -496,7 +498,7 @@
     gap: 20px;
   }
   .card {
-    background: #f8eee3;
+    background: var(--beige);
     border: 1px solid #e3e8ee;
     padding: 15px;
     border-radius: 12px;
@@ -517,7 +519,7 @@
     height: 36px;
     border-radius: 50%;
     background: #C6DFE4;
-    color: #30277e;
+    color: var(--blue);
     font-weight: 700;
   }
   .section-heading h2 {

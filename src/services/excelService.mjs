@@ -61,10 +61,11 @@ export function hasValidCoordinates(poi) {
     poi.longitude <= 180
   )
 }
-export function getDateSuffix() {
-  const now = new Date()
-  const pad = (n) => String(n).padStart(2, '0')
-  return `${now.getFullYear()}.${pad(now.getMonth() + 1)}.${pad(now.getDate())}`
+export function getDateSuffix(ts) {
+  console.log(ts)
+  return new Date(ts * 1000).toLocaleDateString('fr-FR', {
+    timeZone: 'Europe/Paris',
+  })
 }
 // Fonctions de normalisation des noms de colonnes
 const COLUMN_ALIASES = {
@@ -127,6 +128,7 @@ export async function readExcel(file, cs) {
   if (file.size > 5 * 1024 * 1024) {
     throw new Error('Fichier trop volumineux (maximum 5 Mo)')
   }
+  const source_ts = Number(file.name.split('_')[3].replace('.xlsx', ''))
   const workbook = new ExcelJS.Workbook()
   const buffer = await file.arrayBuffer()
   await workbook.xlsx.load(buffer)
@@ -194,6 +196,7 @@ export async function readExcel(file, cs) {
     worksheet,
     columns,
     data,
+    source_ts,
   }
 }
 // 2. Mise à jour des cellules et suppression colonnes inutiles après géocodage

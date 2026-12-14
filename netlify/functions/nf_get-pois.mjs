@@ -55,7 +55,20 @@ export default async function handler(request) {
         }
       : {}),
   }))
-  return Response.json(data, {
-    headers: { 'Cache-Control': 'no-store' },
-  })
+  const [maj] = await sql`
+    SELECT
+      TO_CHAR(date_source AT TIME ZONE 'Europe/Paris',
+        'DD/MM/YYYY HH24:MI') AS date_source,
+      TO_CHAR(date_import AT TIME ZONE 'Europe/Paris',
+        'DD/MM/YYYY HH24:MI') AS date_import
+    FROM public.tmaj
+    ORDER BY date_import DESC NULLS LAST
+    LIMIT 1
+  `
+  return Response.json(
+    { data, maj: maj ?? null },
+    {
+      headers: { 'Cache-Control': 'no-store' },
+    },
+  )
 }

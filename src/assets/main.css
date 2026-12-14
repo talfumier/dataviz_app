@@ -1,9 +1,18 @@
 @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;600;700&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Open+Sans:wght@300;400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap');
 html,
 body,
 #app {
   font-family: 'Open Sans', sans-serif;
+}
+:root {
+  --cyan:#009fe3;
+  --orange:#ee7219;
+  --beige:#f8eee3;
+  --white:#ffffff;
+  --blue:#30277e;
+
 }
 button,
 input,
@@ -14,8 +23,8 @@ textarea {
 body {
   margin: 0;
   padding: 0;
-  background-color:#ffffff;
-  color:#30277e;
+  background-color:var(--white);
+  color:var(--blue);
 }
  /* COMMON CSS */
  .page-header {
@@ -28,7 +37,7 @@ body {
  .page-header h1 {
    margin: 0 0 6px;
    font-size: 28px;
-   color:#009fe3;
+   color:var(--cyan);
    font-weight: 700;
  }
  .page-header p {
@@ -105,7 +114,7 @@ body {
   cursor: not-allowed;
 }
 .btn-primary:hover:not(:disabled) {
-  background: #30277e;
+  background:var(--blue);
 }
  /* =========================================
     RESPONSIVE TABLETTE
