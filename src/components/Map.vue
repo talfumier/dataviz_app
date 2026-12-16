@@ -13,7 +13,8 @@
   import markerIcon from 'leaflet/dist/images/marker-icon.png'
   import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png'
   import markerShadow from 'leaflet/dist/images/marker-shadow.png'
-  import { checkAuth } from '@/services/authService.mjs'
+  import { checkAuth } from '@/services/authService.mjs'  
+  import { Quasar } from 'quasar'
   import SidePanel from './SidePanel.vue'
   import MarkerPopup from './MarkerPopup.vue'
   import { loadData } from '../services/poiService.mjs'
@@ -136,7 +137,9 @@
         console.error('Erreur vérification session :', error)
     }
   }
-  onMounted(async() => {  
+  onMounted(async() => {      
+    document.title = 'HHSG - Carte des logements'
+    window.name = 'dataviz-carte'
     await setAuth()  //set initial authentication values
     checkingAuth.value = false
     // Créer la carte, initialement centrée sur Toulouse
@@ -258,7 +261,10 @@
   function createGroupPopup(group, marker) {
     const container = document.createElement('div')
     const popupApp = createApp(MarkerPopup, {
-      group
+      group,tvx:authenticated.value && ['private','admin'].includes(url_role.value)
+    })
+    popupApp.use(Quasar, {
+      plugins: {},
     })
     popupApp.mount(container)
     marker.once('popupclose', () => {
@@ -403,8 +409,8 @@
     <header class="page-header">
         <img src="../assets/logo.jpg" alt="logo_HH">
         <div class="title">
-          <h1>HHSG - Cartographie des logements</h1>
-          <p><strong> Source : </strong>données ISIS - {{ maj.date_source}}</p>
+          <h1>HHSG - Cartographie parc de logements</h1>
+          <p v-if="url_role==='public' ||(url_role==='private' && authenticated)"><strong> Source : </strong>données ISIS - {{ maj.date_source}}</p>
         </div>        
       <div class="buttons">
         <RouterLink v-if="role==='admin'" to="/import" class="back-link">
@@ -474,6 +480,9 @@
     display: flex;
     flex-direction: column;
     justify-content: center;
+  }
+  h1 {
+    text-align: center;
   }
   div.title p {
     font-weight: 400;

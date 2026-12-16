@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import Map from '@/components/Map.vue'
 import ImportPoi from '@/components/ImportPoi.vue'
+import FicheTvxList from '@/components/FicheTvxList.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -19,6 +20,11 @@ const router = createRouter({
       path: '/map-private',
       name: 'map-private',
       component: Map,
+    },
+    {
+      path: '/travaux',
+      name: 'travaux',
+      component: FicheTvxList,
     },
     {
       path: '/import',

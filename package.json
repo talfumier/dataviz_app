@@ -12,9 +12,11 @@
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
     "@netlify/blobs": "^11.1.11",
+    "@quasar/extras": "^2.1.0",
     "exceljs": "^4.4.0",
     "leaflet": "^1.9.4",
     "papaparse": "^5.7.1",
+    "quasar": "^2.36.0",
     "vue": "^3.5.42",
     "vue-router": "^5.3.1"
   },
@@ -22,6 +24,7 @@
     "@vitejs/plugin-vue": "^6.0.8",
     "netlify-cli": "^27.20.1",
     "prettier": "3.9.6",
+    "sass-embedded": "^1.93.2",
     "vite": "^8.2.2",
     "vite-plugin-vue-devtools": "^8.2.1"
   },

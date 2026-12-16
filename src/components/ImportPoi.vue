@@ -31,7 +31,8 @@
       return false
     }
   }
-  onMounted(async () => {
+  onMounted(async () => {    
+    document.title = 'HHSG - Import des données'
     try {
       await isAuthValid()
     } catch {

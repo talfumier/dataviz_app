@@ -1,5 +1,6 @@
 <script setup>
   import { computed } from 'vue'
+  import router from '@/router'
   import pegmanIcon from '@/assets/pegman.png'
 
   // Données du bâtiment et de ses appartements
@@ -7,7 +8,8 @@
     group: {
       type: Object,
       required: true
-    }
+    },
+    tvx:{type:Boolean,default:false}
   })
   // Trier les appartements par ID croissant
   const sortedApartments = computed(() =>
@@ -45,6 +47,26 @@
       'noopener,noreferrer'
     )
   }
+  // Ouvrir liste des fiches
+  function showTravaux(idLogement) {
+    const url = router.resolve({
+      name: 'travaux',
+      query: { idLogement },
+    }).href
+    window.open(url, 'dataviz-travaux')
+  }
+  // function showTravaux(idLogement) {
+  //   const url = router.resolve({
+  //     name: 'travaux',
+  //     query: { idLogement },
+  //   }).href
+  //   const popup = window.open(
+  //     url,
+  //     'dataviz-travaux',
+  //     'popup=yes,width=1200,height=850',
+  //   )
+  //   popup?.focus()
+  // }
 </script>
 
 <template>
@@ -84,9 +106,29 @@
         :key="`${poi.id}-${index}`"
         class="poi-apartment"
       >
-        <p v-if="hasValue(poi.id)">
-          <strong>ID :</strong> {{ poi.id }}
-        </p>
+        <div v-if="hasValue(poi.id)" class="ID">
+          <p><strong>ID :</strong> {{ poi.id }}</p>
+          <p v-if="tvx">
+            <button v-if="poi.nb_fiche>0"
+              type="button"
+              class="travaux-btn"
+              title="Fiches de travaux existantes"
+              @click="showTravaux(poi.id)"
+            >
+              <span class="material-icons">assignment</span>
+              <span class="travaux-badge">
+                {{ poi.nb_fiche }}
+              </span>
+            </button>
+            <button
+              type="button"
+              class="travaux-btn"
+              title="Créer une nouvelle fiche de travaux"
+            >
+              <span class="material-icons">note_add</span>
+            </button>
+          </p>
+        </div>
         <div class="details" v-if="hasValue(poi.adresse2) || hasValue(poi.etage)">
           <strong>Détails :</strong>
           <span>{{ `${poi.adresse2?poi.adresse2:''}`}}{{ `${poi.adresse2 && poi.etage?' - ':''}` }}{{ `${poi.etage?poi.etage:''}`}}</span>
@@ -191,7 +233,7 @@
   .poi-scroll-list {
     max-height: 230px;
     overflow-y: auto;
-    padding-right: 5px;
+    padding-right: 0px;
   }
   .poi-apartment {
     padding: 8px 0;
@@ -199,6 +241,12 @@
   }
   .poi-apartment:last-child {
     border-bottom: none;
+  }  
+  .poi-apartment div.ID {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    align-items: center;
   }
   .poi-apartment p {
     margin: 4px 0;
@@ -207,4 +255,44 @@
   .poi-apartment strong {
     font-weight: 600;
   }
+.travaux-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.travaux-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--cyan);
+  cursor: pointer;
+}
+.travaux-btn .material-icons {
+  font-size: 28px;
+}
+.travaux-btn:hover {
+  background-color: var(--beige);
+}
+.travaux-badge {
+  position: absolute;
+  top: -4px;
+  right: -5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  background-color: var(--orange);
+  color: var(--white);
+  font-size: 10px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 </style>
