@@ -13,3 +13,12 @@ export function formatDate(value) {
     timeZone: 'Europe/Paris',
   })
 }
+export function openWindow(router, name, route) {
+  //Separate browser window : name > window name, route={name:..., params:{....}}
+  const page = window.open('', name)
+  if (!page || page.closed) return
+  if (page.location.href === 'about:blank') {
+    page.location.href = router.resolve(route).href
+  }
+  page.focus()
+}

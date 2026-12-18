@@ -13,7 +13,7 @@
   loadReferentiels,
   getNumFiche,
   } from '../services/tvxService.mjs'
-  import { normalize,formatDate } from '../services/utilityService.mjs'
+  import { normalize,formatDate,openWindow } from '../services/utilityService.mjs'
   import { getStatutStyle } from '../constants/statuts.mjs'
   import { getTypeIcon } from '../constants/types.mjs'
   import Header from './Header.vue'
@@ -148,17 +148,6 @@
       fiche.nb_terminees / fiche.nb_taches * 100,
     )
   }
-  // Ouverture de la troisième fenêtre
-  function openWindow(location) {
-      const url = router.resolve(location).href
-      window.open(url, 'dataviz-fiche')
-  }
-  function openFiche(idFichetvx) {
-    openWindow({
-      name: 'fiche-tvx',
-      params: { idFichetvx },
-    })
-  }
   // Création d'une fiche
   function createFiche() {
     if (!canCreate.value) return
@@ -180,10 +169,11 @@
       l => String(l.idLogement) === String(idLogement),
     )) return
     creating.value = false
-    openWindow({
-      name: 'fiche-tvx-new',
-      query: { idLogement },
-    })
+    openWindow(router,'dataviz-fiche',{
+        name: 'fiche-tvx-new',
+        query: { idLogement }
+      }
+    )
   }
   // Filtre transmis depuis MarkerPopup.vue
   watch(
@@ -192,18 +182,6 @@
       filtreLogement.value = String(value ?? '')
     },
   )
-  // Retour carte
-  function retourCarte() {
-    const page = window.open('', 'dataviz-carte')
-    if (!page || page.closed) return
-
-    if (page.location.href === 'about:blank') {
-      page.location.href = router.resolve({
-        name: 'map-private',
-      }).href
-    }
-    page.focus()
-  }
   // Initialisation
   onMounted(async () => {
     window.name = 'dataviz-travaux'
@@ -232,7 +210,7 @@
       h1="HHSG - Gestion des travaux"
       role="private"
       window='dataviz-travaux'
-      @retour-carte="retourCarte"
+      @retour-carte="openWindow(router,'dataviz-carte','map-private')"
     >      
     </Header>
     <section class="page-content">
@@ -530,7 +508,10 @@
             <div class="card-actions">
               <button
                 class="btn-outline"
-                @click="openFiche(fiche.idFichetvx)"
+                @click="openWindow(router,'dataviz-fiche',{
+                  name: 'fiche-tvx',
+                  params: { idFichetvx:fiche.idFichetvx }
+                })"
               >
                 Ouvrir la fiche
                 <span class="material-icons">

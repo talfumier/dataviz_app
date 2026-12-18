@@ -17,7 +17,7 @@
   import SidePanel from './SidePanel.vue'
   import MarkerPopup from './MarkerPopup.vue'
   import { loadData } from '../services/poiService.mjs'
-  import { normalize } from '../services/utilityService.mjs'
+  import { normalize,openWindow } from '../services/utilityService.mjs'
   import Header from './Header.vue'
   import LoginPanel from './LoginPanel.vue'
 
@@ -433,17 +433,6 @@
     }
     refreshControl.addTo(map)
   }
-  function accesTravaux() {
-    const page = window.open('', 'dataviz-travaux')
-    if (!page || page.closed) return
-
-    if (page.location.href === 'about:blank') {
-      page.location.href = router.resolve({
-        name: 'travaux',
-      }).href
-    }
-    page.focus()
-  }
 </script>
 
 <template>
@@ -455,7 +444,7 @@
       :maj="maj.date_source"
       :authenticated="authenticated"
       :loading="loading"
-      @acces-travaux="accesTravaux"
+      @acces-travaux="openWindow(router,'dataviz-travaux',{name:'travaux'})"
     >      
     </Header>   
     <LoginPanel v-if="url_role==='private' && (checkingAuth || !authenticated)"
