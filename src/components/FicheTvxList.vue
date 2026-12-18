@@ -13,8 +13,10 @@
   loadReferentiels,
   getNumFiche,
   } from '../services/tvxService.mjs'
+  import { normalize,formatDate } from '../services/utilityService.mjs'
   import { getStatutStyle } from '../constants/statuts.mjs'
-  import { getTypeIcon } from '../constants//types.mjs'
+  import { getTypeIcon } from '../constants/types.mjs'
+  import Header from './Header.vue'
 
   const route = useRoute()
   const router = useRouter()
@@ -31,14 +33,14 @@
   const filtreLogement = ref(String(route.query.idLogement ?? ''))
   const filtreStatut = ref('')
   const filtreType = ref('')
-  const recherche = ref('')
+  const search = ref('')
   // Création d'une fiche
   const creating = ref(false)
   const nouveauLogement = ref('')
   let channel
   // Droits
   const canCreate = computed(() =>
-  ['admin', 'private'].includes(role.value),
+    ['admin', 'private'].includes(role.value),
   )
   // Référentiels des fiches
   const statutsFiche = computed(() =>
@@ -79,24 +81,23 @@
       loading.value = false
     }
   }
-  // Normalisation des recherches
-  function normalize(value) {
-    return String(value ?? '')
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
-  }
-  // Filtres logement, type et recherche
-  const fichesBase = computed(() => {
-    const search = normalize(recherche.value.trim())
+  // Filtres logement, type et search
+  const filtered0 = computed(() => {
+    const keys = normalize(search.value ?? '')
+      .split(',')
+      .map(word => word.trim())
+      .filter(Boolean)
     return fiches.value.filter(fiche => {
+      // Filtre par logement
       const matchLogement =
         !filtreLogement.value ||
         String(fiche.idLogement) === filtreLogement.value
+      // Filtre par type
       const matchType =
         !filtreType.value ||
         String(fiche.idType) === filtreType.value
-      const texte = normalize([
+      // Construction du texte de recherche
+      const searchableText = normalize([
         getNumFiche(fiche),
         fiche.adresse,
         fiche.adresse2,
@@ -108,23 +109,23 @@
         fiche.demandeur,
         ...(fiche.contacts ?? []).map(c => c.nomfamille),
       ].join(' '))
-      return (
-        matchLogement &&
-        matchType &&
-        texte.includes(search)
-      )
+      // Filtre par mots-clés
+      const matchSearch =
+        !keys.length ||
+        keys.some(key => searchableText.includes(key))
+      return matchLogement && matchType && matchSearch
     })
   })
   // Ajout du filtre statut
-  const fichesFiltrees = computed(() =>
-    fichesBase.value.filter(fiche =>
+  const filtered = computed(() =>
+    filtered0.value.filter(fiche =>
       !filtreStatut.value ||
       String(fiche.idStatut) === filtreStatut.value,
     ),
   )
   // Compteurs par statut
   function countStatut(idStatut) {
-    return fichesBase.value.filter(
+    return filtered0.value.filter(
       fiche => Number(fiche.idStatut) === Number(idStatut),
     ).length
   }
@@ -138,7 +139,7 @@
     filtreLogement.value = ''
     filtreStatut.value = ''
     filtreType.value = ''
-    recherche.value = ''
+    search.value = ''
   }
   // Avancement des tâches
   function getProgress(fiche) {
@@ -147,30 +148,10 @@
       fiche.nb_terminees / fiche.nb_taches * 100,
     )
   }
-  // Formatage des dates
-  function formatDate(value) {
-    if (!value) return '—'
-    return new Date(value).toLocaleDateString('fr-FR', {
-      timeZone: 'Europe/Paris',
-    })
-  }
   // Ouverture de la troisième fenêtre
   function openWindow(location) {
-    try {
       const url = router.resolve(location).href
-      const popup = window.open(
-        url,
-        'dataviz-fiche',
-        'popup=yes,width=1100,height=900',
-      )
-      if (popup) {
-        popup.focus()
-      } else {
-        error.value = 'Le navigateur a bloqué la nouvelle fenêtre.'
-      }
-    } catch {
-      error.value = 'La page de gestion de la fiche est indisponible.'
-    }
+      window.open(url, 'dataviz-fiche')
   }
   function openFiche(idFichetvx) {
     openWindow({
@@ -214,10 +195,18 @@
   // Retour carte
   function retourCarte() {
     const page = window.open('', 'dataviz-carte')
-    page?.focus()
+    if (!page || page.closed) return
+
+    if (page.location.href === 'about:blank') {
+      page.location.href = router.resolve({
+        name: 'map-private',
+      }).href
+    }
+    page.focus()
   }
   // Initialisation
   onMounted(async () => {
+    window.name = 'dataviz-travaux'
     document.title = 'HHSG - Travaux'
     await init()
     if (typeof BroadcastChannel !== 'undefined') {
@@ -239,20 +228,13 @@
 </script>
 <template>
   <main class="travaux-page">
-    <header class="page-header">
-        <img src="../assets/logo.jpg" alt="logo_HH">
-        <div class="title">
-          <h1>HHSG - Gestion des travaux</h1>
-        </div>        
-      <div class="buttons">
-        <div
-          class="back-link"
-          @click="retourCarte"
-        >          
-          ← Retour à la carte
-        </div>   
-      </div> 
-    </header>    
+    <Header
+      h1="HHSG - Gestion des travaux"
+      role="private"
+      window='dataviz-travaux'
+      @retour-carte="retourCarte"
+    >      
+    </Header>
     <section class="page-content">
       <!-- En-tête de la liste -->
       <div class="list-header">
@@ -378,17 +360,17 @@
           </select>
         </div>
         <div class="field">
-          <label for="recherche">Recherche</label>
+          <label for="search">Recherche par mots clés</label>
           <input
-            id="recherche"
-            v-model="recherche"
+            id="search"
+            v-model="search"
             placeholder="Adresse, famille, responsable…"
           />
         </div>
       </div>
       <!-- Barre d'outils -->
       <div class="list-toolbar">
-        <strong>{{ fichesFiltrees.length }} fiche(s)</strong>
+        <strong>{{ filtered.length }} fiche(s)</strong>
         <div class="toolbar-actions">
           <button
             class="btn-text"
@@ -413,7 +395,7 @@
         {{ error }}
       </div>
       <div
-        v-if="!loading && !error && !fichesFiltrees.length"
+        v-if="!loading && !error && !filtered.length"
         class="message"
       >
         Aucune fiche trouvée
@@ -421,7 +403,7 @@
       <!-- Liste des fiches -->
       <div v-if="!loading" class="fiche-list">
         <article
-          v-for="fiche in fichesFiltrees"
+          v-for="fiche in filtered"
           :key="fiche.idFichetvx"
           class="fiche-card"
         >
@@ -569,6 +551,7 @@
     margin: 0 auto;
     color: var(--blue);
     font-size: 14px;
+    padding:12px;
   }
   .travaux-page * {
     box-sizing: border-box;
@@ -583,7 +566,6 @@
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
-
   }
   .page-header img {
     padding-top: 20px;
@@ -594,7 +576,7 @@
     text-align: center;
   }
   .page-content {
-    padding: 15px;
+    padding: 15px 0;
   }
   .list-header,
   .list-toolbar,
@@ -621,10 +603,6 @@
     justify-content: end;
     align-items: center;
     gap: 15px;    
-  }
-  .back-link {
-    font-size: larger;
-    cursor: pointer;
   }
   .page-content .btn-primary,
   .btn-outline,
@@ -728,7 +706,6 @@
     border: 1px solid #ccc;
     border-radius: 6px;
     color: var(--blue);
-    background: var(--white);
     font-family: inherit;
     font-size: 14px;
   }
@@ -881,9 +858,6 @@
   @media (max-width: 600px) {
     .statut-counters {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .page-header h1 {
-      /* font-size: 19px; */
     }
     .fiche-content {
       padding: 10px;

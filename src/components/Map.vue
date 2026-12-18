@@ -7,17 +7,18 @@
     onUnmounted,
     createApp
   } from 'vue'
-  import { useRoute } from 'vue-router'
+  import { useRoute, useRouter } from 'vue-router'
   import L from 'leaflet'
   import 'leaflet/dist/leaflet.css'
   import markerIcon from 'leaflet/dist/images/marker-icon.png'
   import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png'
   import markerShadow from 'leaflet/dist/images/marker-shadow.png'
-  import { checkAuth } from '@/services/authService.mjs'  
-  import { Quasar } from 'quasar'
+  import { checkAuth } from '@/services/authService.mjs'
   import SidePanel from './SidePanel.vue'
   import MarkerPopup from './MarkerPopup.vue'
   import { loadData } from '../services/poiService.mjs'
+  import { normalize } from '../services/utilityService.mjs'
+  import Header from './Header.vue'
   import LoginPanel from './LoginPanel.vue'
 
   const url_role = computed(() => useRoute().name.includes('private')?'private':'public')
@@ -26,6 +27,8 @@
   const role=ref('')    //authenticated session role
   const checkingAuth = ref(true)
   const otpError=ref('')
+
+  const router=useRouter()
     
   const defaultIcon = L.icon({
     iconUrl: markerIcon,
@@ -85,8 +88,7 @@
     ]
   })  
   const filteredPois = computed(() => {
-    const keys = (search.value ?? '')     //comma separated string
-    .toLowerCase()
+    const keys = normalize(search.value ?? '')     //comma separated string
     .split(',')
     .map(word => word.trim())
     .filter(Boolean)
@@ -188,6 +190,8 @@
         collapsed: false
       }
     ).addTo(map)
+    // Bouton refresh données carte
+    addRefreshControl(map)
     // Couche contenant les marqueurs
     markersLayer = L.layerGroup().addTo(map)
     // full screen
@@ -226,13 +230,6 @@
   // poi grouping
   function groupPoisByAddress(poisList) {
     const groups = new Map()
-    const normalize = value =>
-      String(value ?? '')
-        .trim()
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/\s+/g, ' ')
     for (const poi of poisList) {
       // Identifiant d'adresse : adresse + code postal + commune
       const address = normalize(poi.adresse)
@@ -262,9 +259,6 @@
     const container = document.createElement('div')
     const popupApp = createApp(MarkerPopup, {
       group,tvx:authenticated.value && ['private','admin'].includes(url_role.value)
-    })
-    popupApp.use(Quasar, {
-      plugins: {},
     })
     popupApp.mount(container)
     marker.once('popupclose', () => {
@@ -340,7 +334,7 @@
   function addFullscreenControl() {
     const FullscreenControl = L.Control.extend({
       options: {
-        position: 'topright'
+        position: 'topleft'
       },
       onAdd() {
         const button = L.DomUtil.create(
@@ -402,29 +396,68 @@
       })
     }
   }
+  //refresh button
+  function addRefreshControl(map) {
+    const refreshControl = L.control({
+      position: 'topright',
+    })
+    refreshControl.onAdd = function () {
+      const container = L.DomUtil.create(
+        'div',
+        'leaflet-bar leaflet-control',
+      )
+      const button = L.DomUtil.create(
+        'button',
+        'map-refresh-btn',
+        container,
+      )
+      button.type = 'button'
+      button.title = 'Actualiser les données de la carte'
+      button.setAttribute('aria-label', button.title)
+      button.innerHTML = `
+        <span class="material-icons">refresh</span>
+      `
+      L.DomEvent.disableClickPropagation(container)
+      L.DomEvent.disableScrollPropagation(container)
+      L.DomEvent.on(button, 'click', async () => {
+        button.disabled = true
+        button.classList.add('refreshing')
+        try {
+          await updateMap()
+        } finally {
+          button.disabled = false
+          button.classList.remove('refreshing')
+        }
+      })
+      return container
+    }
+    refreshControl.addTo(map)
+  }
+  function accesTravaux() {
+    const page = window.open('', 'dataviz-travaux')
+    if (!page || page.closed) return
+
+    if (page.location.href === 'about:blank') {
+      page.location.href = router.resolve({
+        name: 'travaux',
+      }).href
+    }
+    page.focus()
+  }
 </script>
 
 <template>
   <div class="map-page">
-    <header class="page-header">
-        <img src="../assets/logo.jpg" alt="logo_HH">
-        <div class="title">
-          <h1>HHSG - Cartographie parc de logements</h1>
-          <p v-if="url_role==='public' ||(url_role==='private' && authenticated)"><strong> Source : </strong>données ISIS - {{ maj.date_source}}</p>
-        </div>        
-      <div class="buttons">
-        <RouterLink v-if="role==='admin'" to="/import" class="back-link">
-          ← Retour administration
-        </RouterLink>
-        <button 
-          class="btn btn-primary "
-          :disabled="loading || url_role==='private' && !authenticated"
-          @click="updateMap"
-        >
-          Actualiser la carte
-        </button>
-      </div> 
-    </header>    
+    <Header
+      h1="HHSG - Cartographie parc de logements"
+      :role="role"
+      window='dataviz-carte'
+      :maj="maj.date_source"
+      :authenticated="authenticated"
+      :loading="loading"
+      @acces-travaux="accesTravaux"
+    >      
+    </Header>   
     <LoginPanel v-if="url_role==='private' && (checkingAuth || !authenticated)"
       v-model:checkingAuth="checkingAuth"
       v-model:authenticated="authenticated"
@@ -475,20 +508,6 @@
     flex-direction: column;
     box-sizing: border-box;
     padding: 12px;
-  }
-  .title {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-  }
-  h1 {
-    text-align: center;
-  }
-  div.title p {
-    font-weight: 400;
-    font-size: 18px;
-    text-align: center;
-    font-style: italic;
   }
   /* =========================================
     ORGANISATION CARTE + FILTRES + FEEDBACK
@@ -567,15 +586,6 @@
     box-sizing: border-box;
   }
   /* =========================================
-    BOUTONS
-  ========================================= */
-  .buttons {
-    display:flex;
-    justify-content: end;
-    align-items: center;
-    gap: 15px;
-  }
-  /* =========================================
     MARQUEURS LEAFLET NUMÉROTÉS
   ========================================= */
   :deep(.poi-count-icon) {
@@ -601,7 +611,49 @@
   :deep(.leaflet-control-layers label),
   :deep(.leaflet-control-layers input) {
     cursor: pointer;
-  } 
+  }   
+  /* =========================================
+    BOUTON DE REFRESH
+  ========================================= */
+  :deep(.map-refresh-btn) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: none;
+    background: white;
+    color: var(--blue);
+    cursor: pointer;
+  }
+
+  :deep(.map-refresh-btn:hover) {
+    background: #f4f4f4;
+  }
+
+  :deep(.map-refresh-btn .material-icons) {
+    font-size: 22px;
+  }
+
+  :deep(.map-refresh-btn:disabled) {
+    cursor: wait;
+    opacity: 0.6;
+  }
+
+  :deep(.map-refresh-btn.refreshing .material-icons) {
+    animation: map-refresh-spin 1s linear infinite;
+  }
+
+  @keyframes map-refresh-spin {
+    from {
+      transform: rotate(0deg);
+    }
+
+    to {
+      transform: rotate(360deg);
+    }
+  }
   /* =========================================
     PLEIN ECRAN
   ========================================= */

@@ -1,0 +1,136 @@
+<script setup>
+  const props=defineProps({
+    h1:{type:String},
+    role:{type:String,default:""}, //authenticated session role
+    window:{type:String},
+    maj:{type:String,default:""},
+    authenticated:{type:Boolean,default:false},
+    loading:{type:Boolean,default:false}
+  })
+  const emit = defineEmits(['retourCarte','accesTravaux'])
+  function handleClick(cs){
+    emit(cs)
+  }
+</script>
+
+
+<template>
+  <header class="page-header">
+    <img src="../assets/logo.jpg" alt="logo_HH">
+    <div class="title">
+      <h1>{{ h1 }}</h1>
+      <p v-if="window==='dataviz-carte'"><strong> Source : </strong>données ISIS - {{ maj}}</p>
+    </div>  
+    <div class="buttons">
+      <button v-if="window==='dataviz-carte' && authenticated && (role==='admin' || role==='private')""
+        class="btn btn-primary "
+        @click="handleClick('accesTravaux')"
+      >
+        <span class="material-icons">arrow_forward</span>
+        <span>Accès travaux</span>
+      </button>
+      <RouterLink v-if="window==='dataviz-carte' && authenticated && role==='admin'" to="/import" class="btn btn-primary">
+        <span class="material-icons">upload_file</span>
+        <span>Import des données</span>
+      </RouterLink>
+      <RouterLink v-if="window==='dataviz-import' && authenticated && role==='admin'" to="/map-private" class="btn btn-primary">
+        <span class="material-icons">arrow_back</span>
+        <span>Retour carte</span>
+      </RouterLink>
+      <button v-if="window==='dataviz-travaux'"
+        class="btn btn-primary "
+        @click="handleClick('retourCarte')"
+      >
+        <span class="material-icons">arrow_back</span>
+        <span>Retour carte</span>
+      </button>
+    </div> 
+  </header> 
+</template>
+
+<style scoped>
+  .page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0;
+    flex-shrink: 0;
+  }
+  .page-header h1 {
+    text-align: center;
+    margin: 0 0 6px;
+    font-size: 28px;
+    color:var(--cyan);
+    font-weight: 700;
+  }
+  .page-header p {
+    margin: 0;
+    color: #718096;
+    font-size: larger;
+    font-weight: bolder;
+  }
+  .page-header img {
+    display: block;
+    width: auto;
+    height: 100%;
+    max-width: 180px;
+    object-fit: contain;
+    flex-shrink: 0;
+  }
+  .title {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  div.title p {
+    font-weight: 400;
+    font-size: 18px;
+    text-align: center;
+    font-style: italic;
+  }
+  a.btn {
+    text-decoration: none;
+  }
+  span.material-icons {
+    font-size: 25px;
+  }
+  .buttons {
+    display:flex;
+    justify-content: end;
+    align-items: center;
+    gap: 15px;
+  }  
+  /* =========================================
+      RESPONSIVE TABLETTE
+    ========================================= */
+  @media (max-width: 1024px) {
+    .page-header {
+      margin-bottom: 16px;
+    }
+    .page-header h1 {
+      font-size: 24px;
+    }
+  }
+  /* @media (min-width: 769px) {
+    .page-header img {
+      margin-bottom: 15px;
+    }
+  } */
+  /* =========================================
+    RESPONSIVE MOBILE
+  ========================================= */
+  @media (max-width: 768px) {
+    .page-header {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .page-header h1 {
+      font-size: 22px;
+    }
+    .page-header .btn {
+      width: 100%;
+    }
+  }
+</style>

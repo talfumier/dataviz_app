@@ -1,0 +1,5 @@
+/map          /index.html  200
+/map-private  /index.html  200
+/travaux      /index.html  200
+/import       /index.html  200
+/travaux/*    /index.html  200

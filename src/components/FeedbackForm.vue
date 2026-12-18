@@ -262,7 +262,6 @@
     border: 1px solid #bbb;
     border-radius: 5px;
     font: inherit;
-    background: white;
     color: #242424;
   }
   .feedback-form textarea {

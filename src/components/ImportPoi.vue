@@ -10,9 +10,11 @@
     getDateSuffix
   } from '@/services/excelService'
   import { publishPois } from '@/services/publicationService'
+  import Header from './Header.vue'
 
   // Authentication through totp code in LoginPanel.vue
-  const authenticated = ref(false)
+  const authenticated = ref(false)  
+  const role=ref('')    //authenticated session role
   const checkingAuth = ref(true)
   const otpError=ref('')
   const source_ts=ref(null)
@@ -25,6 +27,7 @@
         return false
       }
       authenticated.value =true
+      role.value=valid.role
       return true
     } catch (error) {
       console.error('Erreur vérification session :', error)
@@ -33,6 +36,7 @@
   }
   onMounted(async () => {    
     document.title = 'HHSG - Import des données'
+    window.name='dataviz-import'
     try {
       await isAuthValid()
     } catch {
@@ -316,13 +320,13 @@
 
 <template>
   <div class="import-page">
-    <header class="page-header">
-        <img src="../assets/logo.jpg" alt="logo_HH">
-        <h1>HHSG - Mise à jour des données</h1>
-      <RouterLink to="/map-private" class="back-link">
-        ← Retour à la carte
-      </RouterLink>
-    </header>
+    <Header
+      h1="HHSG - Mise à jour des données"
+      :role="role"
+      window='dataviz-import'
+      :authenticated="authenticated"
+    >      
+    </Header>  
     <LoginPanel v-if="checkingAuth || !authenticated"
       v-model:checkingAuth="checkingAuth"
       v-model:authenticated="authenticated"
@@ -485,7 +489,7 @@
 
 <style scoped>
   .import-page {
-    padding: 24px;
+    padding: 12px;
   }
   .page-header {
     max-width: 950px;
