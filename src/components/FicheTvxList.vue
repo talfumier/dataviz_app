@@ -34,9 +34,6 @@
   const filtreStatut = ref('')
   const filtreType = ref('')
   const search = ref('')
-  // Création d'une fiche
-  const creating = ref(false)
-  const nouveauLogement = ref('')
   let channel
   // Droits
   const canCreate = computed(() =>
@@ -148,33 +145,6 @@
       fiche.nb_terminees / fiche.nb_taches * 100,
     )
   }
-  // Création d'une fiche
-  function createFiche() {
-    if (!canCreate.value) return
-    if (
-      filtreLogement.value &&
-      logements.value.some(
-        l => String(l.idLogement) === filtreLogement.value,
-      )
-    ) {
-      openNewFiche(filtreLogement.value)
-    } else {
-      nouveauLogement.value = ''
-      creating.value = true
-    }
-  }
-  function openNewFiche(idLogement) {
-    if (!canCreate.value || !idLogement) return
-    if (!logements.value.some(
-      l => String(l.idLogement) === String(idLogement),
-    )) return
-    creating.value = false
-    openWindow(router,'dataviz-fiche',{
-        name: 'fiche-tvx-new',
-        query: { idLogement }
-      }
-    )
-  }
   // Filtre transmis depuis MarkerPopup.vue
   watch(
     () => route.query.idLogement,
@@ -206,11 +176,12 @@
 </script>
 <template>
   <main class="travaux-page">
-    <Header
+    <Header 
       h1="HHSG - Gestion des travaux"
       role="private"
       window='dataviz-travaux'
-      @retour-carte="openWindow(router,'dataviz-carte','map-private')"
+      @retour-carte="openWindow(router,'dataviz-carte',{name:'map-private'})"
+      @acces-fiche="openWindow(router,'dataviz-fiche',{name:'fiche-tvx-new'})"
     >      
     </Header>
     <section class="page-content">
@@ -219,51 +190,12 @@
         <h2>Liste des fiches</h2>
         <button
           v-if="canCreate"
-          class="btn-primary"
-          @click="createFiche"
+          class="btn-primary max-w"
+          @click="openWindow(router, 'dataviz-fiche', { name: 'fiche-tvx-new' })"
         >
           <span class="material-icons">note_add</span>
           Créer une fiche
         </button>
-      </div>
-      <!-- Sélection du logement -->
-      <div v-if="creating" class="create-panel">
-        <label for="nouveau-logement">
-          Sélectionner le logement
-        </label>
-        <select
-          id="nouveau-logement"
-          v-model="nouveauLogement"
-        >
-          <option value="">Choisir un logement</option>
-          <option
-            v-for="logement in logements"
-            :key="logement.idLogement"
-            :value="String(logement.idLogement)"
-          >
-            {{ logement.idLogement }} —
-            {{ logement.adresse }}
-            {{ logement.adresse2 }}
-            {{ logement.etage ? logement.etage : '' }}
-            {{ logement.commune }}
-          </option>
-        </select>
-        <div class="card-actions">
-          <button
-            class="btn-outline"
-            @click="creating = false"
-          >
-            Annuler
-          </button>
-          <button
-            class="btn-primary"
-            :disabled="!nouveauLogement"
-            @click="openNewFiche(nouveauLogement)"
-          >
-            Continuer
-            <span class="material-icons">open_in_new</span>
-          </button>
-        </div>
       </div>
       <!-- Compteurs des statuts -->
       <div class="statut-counters">
@@ -532,29 +464,10 @@
     margin: 0 auto;
     color: var(--blue);
     font-size: 14px;
-    padding:12px;
+    padding:0 12px 12px;
   }
   .travaux-page * {
     box-sizing: border-box;
-  }
-  /* En-tête */
-  .page-header {
-    position: sticky;
-    top: 0;
-    z-index: 1000;
-    background: var(--white);
-    display:flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-  }
-  .page-header img {
-    padding-top: 20px;
-    width:max-content;
-    height:max-content ;
-  }
-  .page-header h1 {
-    text-align: center;
   }
   .page-content {
     padding: 15px 0;
@@ -592,7 +505,7 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
-    padding: 8px 12px;
+    padding: 5px 10px;
     border-radius: 6px;
     font-family: inherit;
     font-size: 14px;
@@ -604,6 +517,9 @@
     color: var(--white);
     border: 1px solid var(--blue);
     font-weight: 600;
+  }
+  .btn-primary.max-w {    
+    width:155px;
   }
   .btn-outline {
     background: var(--white);

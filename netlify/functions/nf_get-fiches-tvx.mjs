@@ -1,6 +1,5 @@
 import { sql } from '../lib/nf_database.mjs'
 import { nf_isAuthenticated } from '../lib/nf_utilities.mjs'
-
 export default async (request) => {
   if (request.method !== 'GET') {
     return new Response('Méthode non autorisée', {
@@ -9,13 +8,32 @@ export default async (request) => {
   }
   try {
     const { authenticated, role } = nf_isAuthenticated(request)
+
     if (!authenticated || !['admin', 'private'].includes(role)) {
       return new Response('Accès non autorisé', {
         status: 403,
       })
     }
-    const [data, logements] = await sql.transaction([
-      sql`
+    const url = new URL(request.url)
+    const idFichetvx = url.searchParams.get('idFichetvx')
+    const mode = url.searchParams.get('mode') ?? (idFichetvx !== null ? 'edit' : 'list')
+    if (!['list', 'create', 'edit'].includes(mode)) {
+      return new Response('Mode non valide', {
+        status: 400,
+      })
+    }
+    if (
+      mode === 'edit' &&
+      (!/^[1-9]\d*$/.test(idFichetvx ?? '') || Number(idFichetvx) > 2147483647)
+    ) {
+      return new Response('Identifiant fiche non valide', {
+        status: 400,
+      })
+    }
+    const queries = []
+    // FICHES DE TRAVAUX
+    if (mode !== 'create') {
+      queries.push(sql`
         SELECT
           f.*,
           l.adresse,
@@ -25,14 +43,14 @@ export default async (request) => {
           l.commune,
           l.statutloc,
           s."desc" AS statut,
+          ty."desc" AS type,
           CASE
             WHEN l.statutloc = 'Loué à une famille'
             THEN COALESCE(c.contacts, '[]'::jsonb)
             ELSE '[]'::jsonb
           END AS contacts,
           COALESCE(t.nb_taches, 0) AS nb_taches,
-          COALESCE(t.nb_terminees, 0) AS nb_terminees,
-          ty."desc" AS type
+          COALESCE(t.nb_terminees, 0) AS nb_terminees
         FROM public.tfichetvx f
         INNER JOIN public.tlogement l
           ON l."idLogement" = f."idLogement"
@@ -55,7 +73,8 @@ export default async (request) => {
           FROM public.tlogement_famille lf
           INNER JOIN public.tfamille fa
             ON fa."idFamille" = lf."idFamille"
-          GROUP BY lf."idLogement") c ON c."idLogement" = f."idLogement"
+          GROUP BY lf."idLogement"
+        ) c ON c."idLogement" = f."idLogement"
         LEFT JOIN (
           SELECT
             "idFichetvx",
@@ -64,24 +83,97 @@ export default async (request) => {
               WHERE "idStatut" = 40
             )::INTEGER AS nb_terminees
           FROM public.ttache
-          GROUP BY "idFichetvx") t ON t."idFichetvx" = f."idFichetvx"
+          GROUP BY "idFichetvx"
+        ) t ON t."idFichetvx" = f."idFichetvx"
+        WHERE (
+          ${mode} = 'list'
+          OR f."idFichetvx" = ${mode === 'edit' ? idFichetvx : null}::integer
+        )
         ORDER BY f.date_creation DESC
-      `,
-      sql`
-        SELECT
-          "idLogement",
-          adresse,
-          adresse2,
-          etage,
-          codepostal,
-          commune
-        FROM public.tlogement
-        WHERE statutloc IS DISTINCT FROM 'Sorti du parc'
-        ORDER BY commune, adresse
-      `,
-    ])
+      `)
+    }
+    // LOGEMENTS
+    queries.push(sql`
+      SELECT
+        l."idLogement",
+        l.adresse,
+        l.adresse2,
+        l.etage,
+        l.codepostal,
+        l.commune,
+        l.statutloc,
+        CASE
+          WHEN ${mode} <> 'list'
+            AND l.statutloc = 'Loué à une famille'
+          THEN (
+            SELECT COALESCE(
+              JSONB_AGG(
+                JSONB_BUILD_OBJECT(
+                  'idFamille', fa."idFamille",
+                  'nomfamille', fa.nomfamille,
+                  'telephone', fa.telephone
+                )
+                ORDER BY fa.nomfamille
+              ),
+              '[]'::jsonb
+            )
+            FROM public.tlogement_famille lf
+            INNER JOIN public.tfamille fa
+              ON fa."idFamille" = lf."idFamille"
+            WHERE lf."idLogement" = l."idLogement"
+          )
+          ELSE '[]'::jsonb
+        END AS contacts
+      FROM public.tlogement l
+      WHERE (
+        ${mode} IN ('list', 'create')
+        AND l.statutloc IS DISTINCT FROM 'Sorti du parc'
+        )
+        OR (
+          ${mode} = 'edit'
+          AND l."idLogement" = (
+            SELECT f."idLogement"
+            FROM public.tfichetvx f
+            WHERE f."idFichetvx" = ${mode === 'edit' ? idFichetvx : null}::integer
+          )
+        )
+      ORDER BY l."idLogement",l.commune, l.adresse
+    `)
+    // TACHES
+    if (mode === 'edit') {
+      queries.push(sql`
+        SELECT *
+        FROM public.ttache
+        WHERE "idFichetvx" = ${idFichetvx}::integer
+        ORDER BY "idTache"
+      `)
+    }
+    // TRANSACTION SQL
+    const results = await sql.transaction(queries, {
+      isolationLevel: 'RepeatableRead',
+      readOnly: true,
+    })
+    let data = []
+    let logements = []
+    let taches = []
+    switch (mode) {
+      case 'list':
+        ;[data, logements] = results //leading ; not necessary > prettier formatter
+        break
+      case 'create':
+        ;[logements] = results
+        break
+      case 'edit':
+        ;[data, logements, taches] = results
+        break
+    }
+    if (mode === 'edit' && data.length === 0) {
+      return new Response('Fiche de travaux introuvable', {
+        status: 404,
+      })
+    }
     return Response.json(
-      { data, logements, role },
+      { data, logements, taches, role },
       {
         headers: {
           'Cache-Control': 'no-store',

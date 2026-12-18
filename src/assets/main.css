@@ -31,7 +31,7 @@ body {
 display: flex;
 flex-direction: column;
 gap: 8px;
-margin-bottom: 20px;
+margin-bottom: 10px;
 }
 .form-group label {
   font-size: 14px;
@@ -52,12 +52,17 @@ margin-bottom: 20px;
   outline: 2px solid #287a57;
   outline-offset: 1px;
 }
+.form-group select:disabled {
+  opacity: 1;
+  background-color: #f2f2f2;
+  cursor: default;
+}
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
-  padding: 10px;
+  padding: 5px 10px;
   border: none;
   border-radius: 8px;
   font: inherit;
@@ -93,4 +98,10 @@ select {
   background-position: right 5px center;
   padding-right: 45px;
   cursor: pointer;
+}
+input[type='date']::-webkit-calendar-picker-indicator {
+  width: 24px;
+  height: 24px;
+  cursor: pointer;
+  filter: invert(15%) sepia(48%) saturate(3000%) hue-rotate(235deg) brightness(90%) contrast(95%);
 }

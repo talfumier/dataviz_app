@@ -7,12 +7,11 @@
     authenticated:{type:Boolean,default:false},
     loading:{type:Boolean,default:false}
   })
-  const emit = defineEmits(['retourCarte','accesTravaux'])
+  const emit = defineEmits(['retourCarte','accesTravaux','retourListe','accesFiche'])
   function handleClick(cs){
     emit(cs)
   }
 </script>
-
 
 <template>
   <header class="page-header">
@@ -38,23 +37,42 @@
         <span>Retour carte</span>
       </RouterLink>
       <button v-if="window==='dataviz-travaux'"
-        class="btn btn-primary "
+        class="btn btn-primary max-w"
         @click="handleClick('retourCarte')"
       >
         <span class="material-icons">arrow_back</span>
         <span>Retour carte</span>
+      </button>
+      <button v-if="window==='dataviz-travaux'"
+        class="btn btn-primary max-w "
+        @click="handleClick('accesFiche')"
+      >
+        <span>Accès fiche</span>
+        <span class="material-icons">arrow_forward</span>
+      </button>
+      <button v-if="window==='dataviz-fiche'"
+        class="btn btn-primary "
+        @click="handleClick('retourListe')"
+      >
+        <span class="material-icons">arrow_back</span>
+        <span>Retour liste</span>
       </button>
     </div> 
   </header> 
 </template>
 
 <style scoped>
-  .page-header {
-    display: flex;
+  .page-header {  
+    position: sticky;
+    top: 0px;
+    z-index: 1000;
+    background: var(--white);
+    display:flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
-    gap: 0;
     flex-shrink: 0;
+    padding:5px 0;
   }
   .page-header h1 {
     text-align: center;
@@ -100,6 +118,9 @@
     align-items: center;
     gap: 15px;
   }  
+  .btn-primary.max-w {
+    width:155px;
+  }
   /* =========================================
       RESPONSIVE TABLETTE
     ========================================= */
@@ -111,11 +132,6 @@
       font-size: 24px;
     }
   }
-  /* @media (min-width: 769px) {
-    .page-header img {
-      margin-bottom: 15px;
-    }
-  } */
   /* =========================================
     RESPONSIVE MOBILE
   ========================================= */

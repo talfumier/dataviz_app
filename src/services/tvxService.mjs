@@ -17,22 +17,29 @@ export async function loadReferentiels() {
   }
   return output
 }
-export async function loadFichesTvx() {
+export async function loadFichesTvx({ mode = 'list', idFichetvx = null } = {}) {
   const output = {
     data: [],
     logements: [],
+    taches: [],
     role: null,
     error: null,
   }
   try {
-    const response = await fetch('/.netlify/functions/nf_get-fiches-tvx', { cache: 'no-store' })
+    const url = new URL('/.netlify/functions/nf_get-fiches-tvx', window.location.origin)
+    url.searchParams.set('mode', mode)
+    if (idFichetvx !== null) {
+      url.searchParams.set('idFichetvx', idFichetvx)
+    }
+    const response = await fetch(url, { cache: 'no-store' })
     if (!response.ok) {
       throw new Error(await response.text())
     }
-    const { data, logements, role } = await response.json()
-    output.data = data
-    output.logements = logements
-    output.role = role
+    const { data, logements, taches, role } = await response.json()
+    output.data = data ?? []
+    output.logements = logements ?? []
+    output.taches = taches ?? []
+    output.role = role ?? null
   } catch (error) {
     output.error = error.message
   }

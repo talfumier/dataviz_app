@@ -7,18 +7,30 @@ export function normalize(value) {
     .trim()
     .toLowerCase()
 }
+// Format d'affichage des dates
 export function formatDate(value) {
   if (!value) return '—'
   return new Date(value).toLocaleDateString('fr-FR', {
     timeZone: 'Europe/Paris',
   })
 }
+// Format de saisie des dates
+export function formatDateInput(value) {
+  if (!value) return ''
+  return new Intl.DateTimeFormat('fr-CA', {
+    timeZone: 'Europe/Paris',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(value))
+}
 export function openWindow(router, name, route) {
   //Separate browser window : name > window name, route={name:..., params:{....}}
   const page = window.open('', name)
   if (!page || page.closed) return
-  if (page.location.href === 'about:blank') {
-    page.location.href = router.resolve(route).href
+  const url = new URL(router.resolve(route).href, window.location.origin).href
+  if (page.location.href !== url) {
+    page.location.href = url
   }
   page.focus()
 }

@@ -24,8 +24,7 @@
     "netlify-cli": "^27.20.1",
     "prettier": "3.9.6",
     "sass-embedded": "^1.93.2",
-    "vite": "^8.2.2",
-    "vite-plugin-vue-devtools": "^8.2.1"
+    "vite": "^8.2.2"
   },
   "engines": {
     "node": "^22.18.0 || >=24.12.0"

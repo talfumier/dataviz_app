@@ -1,0 +1,485 @@
+<script setup>
+  import { ref, computed, watch } from 'vue'
+  import { useRoute, useRouter } from 'vue-router'
+  import Header from '@/components/Header.vue'
+  import {
+    loadFichesTvx,
+    loadReferentiels,
+    getNumFiche
+  } from '@/services/tvxService.mjs'
+  import { openWindow,formatDateInput,normalize } from '@/services/utilityService.mjs'
+
+  const route = useRoute()
+  const router = useRouter()
+
+  const loading = ref(false)
+  const saving = ref(false)
+  const error = ref(null)
+  const role = ref(null)
+
+  const fiche = ref(null)
+  const taches = ref([])
+  const logements = ref([])
+  const statuts = ref([])
+  const types = ref([])
+
+  const idFichetvx = computed(() =>
+    route.params.idFichetvx ?? null
+  )
+  const isCreation = computed(() =>
+    idFichetvx.value === null
+  )
+  const titre = computed(() =>
+    isCreation.value
+      ? 'Nouvelle fiche de travaux'
+      : fiche.value
+        ? `Fiche de travaux ${getNumFiche(fiche.value)}`
+        : 'Fiche de travaux'
+  )
+  const statutsFiche = computed(() =>
+    statuts.value.filter(s => s.objet === 'fiche')
+  )
+  const statutsTache = computed(() =>
+    statuts.value.filter(s => s.objet === 'tache')
+  )
+  const typesFiche = computed(() =>
+    types.value.filter(t => t.objet === 'fiche')
+  )
+  const typesTache = computed(() =>
+    types.value.filter(t => t.objet === 'tache')
+  )
+  const logement = computed(() =>
+    logements.value.find(l =>
+      String(l.idLogement) === String(fiche.value?.idLogement)
+    ) ?? null
+  )
+  //Sélection du logement par recherche 
+  const searchLogement = ref('')
+  const showLogements = ref(false)
+  const logementsFiltres = computed(() => {
+    const keys = normalize(searchLogement.value)
+      .split(',')
+      .map(word => word.trim())
+      .filter(Boolean)
+    return logements.value.filter(l => {
+      const searchableText = normalize([
+        l.idLogement,
+        l.adresse,
+        l.adresse2,
+        l.etage,
+        l.codepostal,
+        l.commune,
+        ...(l.contacts ?? []).map(c => c.nomfamille)
+      ].join(' '))
+      return !keys.length ||
+        keys.some(key => searchableText.includes(key))
+    })
+  })
+  function selectLogement(l) {
+    fiche.value.idLogement = l.idLogement
+    searchLogement.value = ''
+    showLogements.value = false
+  }
+
+  const isValid = computed(() =>
+    !!fiche.value?.idLogement &&
+    !!fiche.value?.idType &&
+    !!fiche.value?.idStatut
+  )
+  function newFiche() {
+    return {
+      idFichetvx: null,
+      idLogement: route.query.idLogement ?? '',
+      numseq: null,
+      idType: null,
+      idStatut: 5,
+      demandeur: '',
+      responsable: '',
+      date_visite: null,
+      date_debut: null,
+      date_fin: null
+    }
+  }
+  async function init() {
+    loading.value = true
+    error.value = null
+    try {
+      const [result, refs] = await Promise.all([
+        loadFichesTvx({
+          mode: isCreation.value ? 'create' : 'edit',
+          idFichetvx: idFichetvx.value
+        }),
+        loadReferentiels()
+      ])
+      if (result.error) {
+        throw new Error(result.error)
+      }
+      if (refs.error) {
+        throw new Error(refs.error)
+      }
+      role.value = result.role
+      logements.value = result.logements
+      statuts.value = refs.statuts
+      types.value = refs.types
+      if (isCreation.value) {
+        fiche.value = newFiche()
+        taches.value = []
+      } else {
+        fiche.value = result.data[0] ?? null
+        if (!fiche.value) {
+          throw new Error('Fiche de travaux introuvable')
+        }
+        // Formatage des dates de la fiche
+        fiche.value.date_visite = formatDateInput(fiche.value.date_visite)
+        fiche.value.date_debut = formatDateInput(fiche.value.date_debut)
+        fiche.value.date_fin = formatDateInput(fiche.value.date_fin)
+        // Récupération et formatage des dates des tâches
+        taches.value = (result.taches ?? []).map(tache => ({
+          ...tache,
+          date_res: formatDateInput(tache.date_res)
+        }))
+      }
+    } catch (err) {
+      error.value = err.message
+    } finally {
+      loading.value = false
+    }
+  }
+  watch(
+    () => route.fullPath,
+    () => {
+      window.name = 'dataviz-fiche'
+      init()
+    },
+    { immediate: true }
+  )
+</script>
+
+<template>
+  <main class="fiche-page">
+    <Header
+      h1="HHSG - Fiche de travaux"
+      role="private"
+      window='dataviz-fiche'
+      @retour-liste="openWindow(router,'dataviz-travaux',{name:'travaux'})"
+    >      
+    </Header>
+    <h2>{{ titre }}</h2>
+    <p v-if="loading">
+      Chargement...
+    </p>
+    <p v-else-if="error" class="error">
+      {{ error }}
+    </p>
+    <template v-else-if="fiche">
+      <!-- LOGEMENT -->
+      <section class="fiche-section">
+        <div v-if="isCreation" class="form-group">
+          <label for="logement"><h2>Logement *</h2></label>
+          <div v-if="isCreation" class="logement-select">
+            <div class="logement-select-field">
+              <input
+                id="logement"
+                v-model="searchLogement"
+                type="text"
+                autocomplete="off"
+                :placeholder="logement
+                  ? `${logement.idLogement} - ${logement.adresse}`
+                  : 'Rechercher un logement...'"
+                @focus="showLogements = true"
+                @keydown.esc="showLogements = false"
+              />
+              <button
+                type="button"
+                class="logement-select-toggle"
+                @click="showLogements = !showLogements"
+              ></button>
+            </div>
+            <div
+              v-if="showLogements"
+              class="logement-options"
+            >
+              <div
+                v-if="!logementsFiltres.length"
+                class="logement-option"
+              >
+                Aucun logement trouvé
+              </div>
+              <button
+                v-for="l in logementsFiltres"
+                :key="l.idLogement"
+                type="button"
+                class="logement-option"
+                :class="{
+                  selected: fiche.idLogement === l.idLogement
+                }"
+                @click="selectLogement(l)"
+              >
+                <strong>
+                  {{ l.idLogement }} - {{ l.adresse }}
+                </strong>
+                <div>
+                  {{ l.codepostal }} {{ l.commune }}
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <input
+            v-else
+            :value="`${fiche.idLogement} - ${logement?.adresse ?? ''}`"
+            type="text"
+            readonly
+          />
+        </div>
+        <div v-if="logement" class="logement-info">
+          <div class="logement-adresse">
+            <span class="material-icons">home</span>
+            <div>
+              <strong>{{ logement.adresse }}</strong>
+              <div v-if="logement.adresse2">
+                {{ logement.adresse2 }}
+              </div>
+              <div v-if="logement.etage">
+                {{ logement.etage }}
+              </div>
+              <div>
+                {{ logement.codepostal }}
+                {{ logement.commune }}
+              </div>
+            </div>
+          </div>
+          <div
+            v-if="logement.contacts?.length"
+            class="logement-contacts"
+          >
+            <div
+              v-for="contact in logement.contacts"
+              :key="contact.idFamille"
+              class="contact"
+            >
+              <span class="material-icons">person</span>
+              <div>
+                <strong>{{ contact.nomfamille }}</strong>
+                <div v-if="contact.telephone">
+                  <a :href="`tel:${contact.telephone}`">
+                    {{ contact.telephone }}
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <!-- INFORMATIONS GENERALES -->
+      <section class="fiche-section">
+        <h2>Informations générales</h2>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="type">Type de travaux *</label>
+            <select id="type" v-model="fiche.idType" required>
+              <option :value="null" disabled>
+                Sélectionner un type
+              </option>
+              <option
+                v-for="type in typesFiche"
+                :key="type.idType"
+                :value="type.idType"
+              >
+                {{ type.desc }}
+              </option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="statut">Statut *</label>
+            <select id="statut" v-model="fiche.idStatut" required>
+              <option
+                v-for="statut in statutsFiche"
+                :key="statut.idStatut"
+                :value="statut.idStatut"
+              >
+                {{ statut.desc }}
+              </option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="demandeur">Demandeur</label>
+            <input
+              id="demandeur"
+              v-model.trim="fiche.demandeur"
+              type="text"
+            />
+          </div>
+          <div class="form-group">
+            <label for="responsable">Responsable</label>
+            <input
+              id="responsable"
+              v-model.trim="fiche.responsable"
+              type="text"
+            />
+          </div>
+          <div class="form-group">
+            <label for="date-visite">Date de visite</label>
+
+            <input
+              id="date-visite"
+              v-model="fiche.date_visite"
+              type="date"
+            />
+          </div>
+          <div class="form-group">
+            <label for="date-debut">Date de début</label>
+            <input
+              id="date-debut"
+              v-model="fiche.date_debut"
+              type="date"
+            />
+          </div>
+          <div class="form-group">
+            <label for="date-fin">Date de fin</label>
+            <input
+              id="date-fin"
+              v-model="fiche.date_fin"
+              type="date"
+            />
+          </div>
+        </div>
+      </section>
+      <!-- TACHES -->
+      <section class="fiche-section">
+        <h2>Tâches ({{ taches.length }})</h2>
+        <p v-if="!taches.length">
+          Aucune tâche enregistrée
+        </p>
+        <!-- Composant Tache.vue à intégrer -->
+      </section>
+    </template>
+  </main>
+</template>
+
+<style scoped>
+  .fiche-page {
+    max-width: 800px;
+    margin: 0 auto;
+    color: var(--blue);
+    font-size: 14px;
+    padding:0 12px 12px;
+  }
+  .fiche-page * {
+    box-sizing: border-box;
+  } 
+  .fiche-section {
+    background-color: var(--white);
+    border: 1px solid #d6dde5;
+    border-radius: 10px;
+    padding: 10px 10px 0;
+    margin-bottom: 16px;
+  }
+  .fiche-section h2 {
+    color: var(--blue);
+    font-size: 18px;
+    margin: 0 0 10px;
+  }
+  /* SELECTION DES LOGEMENTS */
+  .logement-select {
+    position: relative;
+  }
+  .logement-select-field {
+    position: relative;
+  }
+  .logement-select-field input {
+    padding-right: 40px;
+  }
+  .logement-select-toggle {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: none;
+    background-color: transparent;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%2330277e' d='M4 8 L12 16 L20 8 Z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-size: 24px 24px;
+    background-position: center;
+    cursor: pointer;
+  }
+  .logement-options {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 100;
+    max-height: 300px;
+    overflow-y: auto;
+    background: var(--white);
+    border: 1px solid #d6dde5;
+    border-radius: 8px;
+    margin-top: 4px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  }
+  .logement-option {
+    display: block;
+    width: 100%;
+    padding: 10px 12px;
+    text-align: left;
+    font: inherit;
+    color: inherit;
+    background: var(--white);
+    border: none;
+    border-bottom: 1px solid #eee;
+    cursor: pointer;
+  }
+  .logement-option:hover {
+    background: var(--beige);
+  }
+  .logement-option.selected {
+    background: var(--beige);
+    color: var(--blue);
+    border-left: 4px solid var(--orange);
+  }
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 10px;
+  }
+  .logement-info {
+    background-color: var(--beige);
+    border-radius: 8px;
+    padding: 14px;
+    margin-top: 12px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .logement-adresse,
+  .contact {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .logement-contacts {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .logement-info .material-icons {
+    color: var(--blue);
+    font-size: 24px;
+  }
+  .contact a {
+    color: var(--blue);
+    text-decoration: none;
+  }
+  @media (max-width: 600px) {
+    .form-grid,
+    .logement-info {
+      grid-template-columns: 1fr;
+    }
+    .fiche-page {
+      padding: 10px;
+    }
+  }
+</style>

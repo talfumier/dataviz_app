@@ -496,7 +496,7 @@
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
-    padding: 12px;
+    padding:0 12px 12px;
   }
   /* =========================================
     ORGANISATION CARTE + FILTRES + FEEDBACK
