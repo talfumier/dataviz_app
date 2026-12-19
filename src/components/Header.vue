@@ -2,6 +2,7 @@
   const props=defineProps({
     h1:{type:String},
     role:{type:String,default:""}, //authenticated session role
+    url_role:{type:String}, 
     window:{type:String},
     maj:{type:String,default:""},
     authenticated:{type:Boolean,default:false},
@@ -10,18 +11,18 @@
   const emit = defineEmits(['retourCarte','accesTravaux','retourListe','accesFiche'])
   function handleClick(cs){
     emit(cs)
-  }
+  }  
 </script>
 
 <template>
-  <header class="page-header">
+  <header :class="['page-header',(url_role==='private' || url_role==='admin') && !authenticated?'center':'space']">
     <img src="../assets/logo.jpg" alt="logo_HH">
     <div class="title">
       <h1>{{ h1 }}</h1>
-      <p v-if="window==='dataviz-carte'"><strong> Source : </strong>données ISIS - {{ maj}}</p>
+      <p v-if="window==='dataviz-carte' && (url_role==='public' || (url_role==='private' && authenticated))"><strong> Source : </strong>données ISIS - {{ maj}}</p>
     </div>  
     <div class="buttons">
-      <button v-if="window==='dataviz-carte' && authenticated && (role==='admin' || role==='private')""
+      <button v-if="window==='dataviz-carte' && authenticated && (role==='admin' || role==='private')"
         class="btn btn-primary "
         @click="handleClick('accesTravaux')"
       >
@@ -74,6 +75,10 @@
     flex-shrink: 0;
     padding:5px 0;
   }
+  .page-header.center {
+    justify-content: center;
+    gap:20px;
+  }
   .page-header h1 {
     text-align: center;
     margin: 0 0 6px;
@@ -120,6 +125,7 @@
   }  
   .btn-primary.max-w {
     width:155px;
+    min-width: 135px;
   }
   /* =========================================
       RESPONSIVE TABLETTE
@@ -135,13 +141,24 @@
   /* =========================================
     RESPONSIVE MOBILE
   ========================================= */
-  @media (max-width: 768px) {
+  @media (max-width: 876px) {
     .page-header {
       flex-direction: column;
-      align-items: flex-start;
-      gap: 14px;
-      margin-bottom: 16px;
+      align-items: center;
+      gap: 5px;
+      margin-bottom: 5px;
     }
+    .page-header .buttons {
+      justify-content: center;
+    }
+  }
+  @media (max-width: 768px) {
+    /* .page-header {
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      margin-bottom: 5px;
+    } */
     .page-header h1 {
       font-size: 22px;
     }

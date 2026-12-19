@@ -78,22 +78,20 @@
       {{ n }} / {{N }}
     </strong>
   </div>
-  <div class="reset">
-    <button
-      class="btn btn-primary "
-      :disabled="loading"
-      @click="resetFilters"
-    >
-      Réinitialiser les filtres
-    </button>
-    <button
-      type="button"
-      class="feedback-trigger btn btn-secondary"
-      @click="showFeedbackForm = true"
-    >
-      Aide & Support
-    </button>
-  </div>
+  <button
+    class="btn btn-primary "
+    :disabled="loading"
+    @click="resetFilters"
+  >
+    Réinitialiser les filtres
+  </button>
+  <button
+    type="button"
+    class="feedback-trigger btn btn-secondary"
+    @click="showFeedbackForm = true"
+  >
+    Aide & Support
+  </button>
   <FeedbackForm
     :is-open="showFeedbackForm"
     @close="showFeedbackForm = false"
@@ -131,11 +129,13 @@
   .stats strong {
     font-size: 20px;
     color: var(--orange);
+  }   
+  .btn.btn-primary {
+    display: flex;
+    margin:20px auto;
   }
-  .reset {
-    display:flex;
-    justify-content: center;
-    margin-top: 30px;
+  .feedback-trigger {
+    margin-top:30px;
   }
   /* =========================================
     FEEDBACK
@@ -154,11 +154,5 @@
   }
   .feedback-trigger:hover {
     background: #eef6fc;
-  }
-  @media (max-width: 768px) {
-    .feedback-trigger{
-      position:relative;
-      margin-top:30px;
-    }
   }
 </style>

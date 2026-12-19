@@ -438,8 +438,9 @@
 <template>
   <div class="map-page">
     <Header
-      h1="HHSG - Cartographie parc de logements"
+      h1="HHSG - Parc de logements"
       :role="role"
+      :url_role="url_role"
       window='dataviz-carte'
       :maj="maj.date_source"
       :authenticated="authenticated"
@@ -450,8 +451,11 @@
     <LoginPanel v-if="url_role==='private' && (checkingAuth || !authenticated)"
       v-model:checkingAuth="checkingAuth"
       v-model:authenticated="authenticated"
-      v-model:otpError="otpError"
+      v-model:otpError="otpError"    
       @update-map="updateMap"
+      @updtate-role="(val) => {  //session role after successful authentication
+        role=val
+      }"
     ></LoginPanel>
     <main :class="`map-layout ${url_role==='public' || (url_role==='private' && !checkingAuth && authenticated)?'visible':'hidden'}`">
       <aside class="side-panel">

@@ -172,7 +172,7 @@
       {{ error }}
     </p>
     <template v-else-if="fiche">
-      <!-- LOGEMENT -->
+      <!-- LOGEMENT RECHERCHE ET SELECTION -->
       <section class="fiche-section">
         <div v-if="isCreation" class="form-group">
           <label for="logement"><h2>Logement *</h2></label>
@@ -224,7 +224,6 @@
               </button>
             </div>
           </div>
-
           <input
             v-else
             :value="`${fiche.idLogement} - ${logement?.adresse ?? ''}`"
@@ -380,7 +379,7 @@
     font-size: 18px;
     margin: 0 0 10px;
   }
-  /* SELECTION DES LOGEMENTS */
+  /* RECHERCHE ET SELECTION DES LOGEMENTS */
   .logement-select {
     position: relative;
   }

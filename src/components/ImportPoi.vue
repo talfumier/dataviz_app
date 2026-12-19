@@ -323,6 +323,7 @@
     <Header
       h1="HHSG - Mise à jour des données"
       :role="role"
+      url_role="admin"
       window='dataviz-import'
       :authenticated="authenticated"
     >      
@@ -331,7 +332,10 @@
       v-model:checkingAuth="checkingAuth"
       v-model:authenticated="authenticated"
       v-model:otpError="otpError"
-      role="admin"
+      role="admin"     
+      @updtate-role="(val) => {
+        role=val  //session role after successful authentication
+      }"
     ></LoginPanel>
     <main v-else class="content">
       <section class="card">
@@ -489,11 +493,9 @@
 
 <style scoped>
   .import-page {
-    padding: 12px;
-  }
-  .page-header {
+    padding:0 12px 12px;
     max-width: 950px;
-    margin: 0 auto;
+    margin:0 auto;
   }
   .content {
     max-width: 950px;

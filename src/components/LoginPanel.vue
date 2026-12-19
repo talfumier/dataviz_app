@@ -5,14 +5,14 @@
   const props=defineProps({
     role:{type:String,default:'private'}
   })
-    // Authentication through totp code
+  
   const authenticating = ref(false)
   const authenticated = defineModel('authenticated')
   const checkingAuth = defineModel('checkingAuth')
   const otpCode = ref('')
   const otpError = defineModel('otpError')
 
-  const emit = defineEmits('updateMap')
+  const emit = defineEmits(['updateMap','updateRole'])
 
   async function authenticate() {
     otpError.value = ''
@@ -20,8 +20,11 @@
     try {
       await verifyOtp(props.role,otpCode.value)
       authenticated.value = true
+      emit('updtateRole',props.role)
       otpCode.value = ''
     } catch (error) {
+      authenticated.value = false
+      emit('updtateRole',null)
       otpError.value = error.message
     } finally {
       authenticating.value = false
@@ -36,7 +39,7 @@
       Vérification de la session...
     </div>
     <div v-else-if="!authenticated" class="auth-panel">
-      <h2>Accès {{role==='admin'?'administrateur':'authentifié'}}</h2>
+      <h2>Accès {{role==='admin'?'administrateur':'authentifié'}}</h2>      
       <p>
         Saisissez le code à 6 chiffres généré par
         votre application OTP (validité {{role==='admin'?'30 mn':'3 h'}}).
@@ -74,14 +77,15 @@
     max-width: 200px;
   }
   .content {
-    max-width: 950px;
+    /* max-width: 950px; */
     margin: auto;
     display: flex;
     flex-direction: column;
     gap: 20px;
   }
   .content.auth {
-    max-width: 450px;
+    /* max-width: 400px; */
+    width:300px;
     margin-top: 20px;
   }
   .card {

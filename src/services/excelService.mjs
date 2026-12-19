@@ -62,7 +62,6 @@ export function hasValidCoordinates(poi) {
   )
 }
 export function getDateSuffix(ts) {
-  console.log(ts)
   return new Date(ts * 1000).toLocaleDateString('fr-FR', {
     timeZone: 'Europe/Paris',
   })
