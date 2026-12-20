@@ -25,7 +25,7 @@
       backgroundColor: statutStyle.bg,
     }"
   >
-    <span class="material-icons" aria-hidden="true">
+    <span class="material-icons">
       {{ statutStyle.icon }}
     </span>
     {{ label || 'Indéfini' }}

@@ -24,16 +24,19 @@ export function formatDateInput(value) {
     day: '2-digit',
   }).format(new Date(value))
 }
-export function openWindow(router, name, route) {
+export function randomInt(min, max) {
   //Separate browser window : name > window name, route={name:..., params:{....}}
+  return Math.floor(Math.random() * (max - min + 1)) + min
+}
+export function openWindow(router, name, route = null) {
   const page = window.open('', name)
-  if (!page || page.closed) return
-  const url = new URL(router.resolve(route).href, window.location.origin).href
-  if (page.location.href !== url) {
-    page.location.href = url
+  if (!page || page.closed) return null
+  if (route) {
+    const url = new URL(router.resolve(route).href, window.location.origin).href
+    if (page.location.href !== url) {
+      page.location.href = url
+    }
   }
   page.focus()
-}
-export function randomInt(min, max) {
-  return Math.floor(Math.random() * (max - min + 1)) + min
+  return page
 }

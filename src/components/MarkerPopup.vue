@@ -84,7 +84,6 @@
             type="button"
             class="streetview-link"
             title="Voir dans Google Street View"
-            aria-label="Voir dans Google Street View"
             @click="openStreetView"
           >
             <img

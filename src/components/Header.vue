@@ -2,6 +2,7 @@
   const props=defineProps({
     h1:{type:String},
     role:{type:String,default:""}, //authenticated session role
+    ficheOpened:{type:Boolean,default:false},
     url_role:{type:String}, 
     window:{type:String},
     maj:{type:String,default:""},
@@ -46,6 +47,7 @@
       </button>
       <button v-if="window==='dataviz-travaux'"
         class="btn btn-primary max-w "
+        :disabled="!ficheOpened"
         @click="handleClick('accesFiche')"
       >
         <span>Accès fiche</span>
@@ -123,10 +125,6 @@
     align-items: center;
     gap: 15px;
   }  
-  .btn-primary.max-w {
-    width:155px;
-    min-width: 135px;
-  }
   /* =========================================
       RESPONSIVE TABLETTE
     ========================================= */
@@ -153,12 +151,6 @@
     }
   }
   @media (max-width: 768px) {
-    /* .page-header {
-      flex-direction: column;
-      align-items: center;
-      gap: 5px;
-      margin-bottom: 5px;
-    } */
     .page-header h1 {
       font-size: 22px;
     }

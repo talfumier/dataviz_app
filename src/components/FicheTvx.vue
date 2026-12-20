@@ -2,6 +2,7 @@
   import { ref, computed, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import Header from '@/components/Header.vue'
+  import Tache from './Tache.vue'
   import {
     loadFichesTvx,
     loadReferentiels,
@@ -18,6 +19,7 @@
   const role = ref(null)
 
   const fiche = ref(null)
+  const infosExpanded = ref(false)
   const taches = ref([])
   const logements = ref([])
   const statuts = ref([])
@@ -139,6 +141,7 @@
           date_res: formatDateInput(tache.date_res)
         }))
       }
+      infosExpanded.value = isCreation.value
     } catch (err) {
       error.value = err.message
     } finally {
@@ -153,6 +156,32 @@
     },
     { immediate: true }
   )
+  //GESTION DES TACHES
+  let tacheSeq = 0
+  function newTache() {
+    return {
+      clientKey: ++tacheSeq,
+      idTache: null,
+      idFichetvx: fiche.value.idFichetvx,
+      idType: null,
+      idStatut: 25,
+      pb_desc: '',
+      idFichier_pb1: null,
+      idFichier_pb2: null,
+      res_desc: '',
+      idFichier_res1: null,
+      idFichier_res2: null,
+      date_res: '',
+      intervenant: ''
+    }
+  }
+  function addTache() {
+    taches.value.push(newTache())
+  }
+  function removeTache(index) {
+    if (taches.value[index].idTache !== null) return
+    taches.value.splice(index, 1)
+  }
 </script>
 
 <template>
@@ -268,12 +297,25 @@
               </div>
             </div>
           </div>
+          <div v-else class="logement-statut">
+            {{ logement.statutloc || 'Statut non renseigné' }}
+          </div>
         </div>
       </section>
       <!-- INFORMATIONS GENERALES -->
       <section class="fiche-section">
-        <h2>Informations générales</h2>
-        <div class="form-grid">
+        <button
+          type="button"
+          class="fiche-section-toggle"
+          @click="infosExpanded = !infosExpanded"
+        >
+          <h2>Informations générales</h2>
+          <span
+            class="rotating-arrow"
+            :class="{ expanded: infosExpanded }"
+          ></span>
+        </button>
+        <div v-show="infosExpanded" class="form-grid">
           <div class="form-group">
             <label for="type">Type de travaux *</label>
             <select id="type" v-model="fiche.idType" required>
@@ -346,11 +388,31 @@
       </section>
       <!-- TACHES -->
       <section class="fiche-section">
-        <h2>Tâches ({{ taches.length }})</h2>
+        <div class="taches-header">
+          <h2>Tâches ({{ taches.length }})</h2>
+          <button
+            type="button"
+            class="btn btn-primary"
+            @click="addTache"
+          >
+            <span class="material-icons">add</span>
+            Ajouter une tâche
+          </button>
+        </div>
         <p v-if="!taches.length">
           Aucune tâche enregistrée
         </p>
-        <!-- Composant Tache.vue à intégrer -->
+        <Tache
+          v-for="(tache, index) in taches"
+          :key="tache.idTache !== null
+            ? `db-${tache.idTache}`
+            : `new-${tache.clientKey}`"
+          v-model="taches[index]"
+          :numero="index + 1"
+          :statuts="statutsTache"
+          :types="typesTache"
+          @remove="removeTache(index)"
+        />
       </section>
     </template>
   </main>
@@ -371,7 +433,7 @@
     background-color: var(--white);
     border: 1px solid #d6dde5;
     border-radius: 10px;
-    padding: 10px 10px 0;
+    padding: 10px 10px 10px;
     margin-bottom: 16px;
   }
   .fiche-section h2 {
@@ -443,12 +505,14 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0 10px;
+    background-color: var(--beige);
+    padding:16px;
   }
   .logement-info {
     background-color: var(--beige);
     border-radius: 8px;
+    border: 1px solid #d6dde5;
     padding: 14px;
-    margin-top: 12px;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
@@ -468,6 +532,15 @@
     color: var(--blue);
     font-size: 24px;
   }
+  .logement-statut,
+  .logement-contacts {
+    border-left: 1px solid #ddd;
+    padding-left: 12px;
+  }
+  .logement-statut {
+    color: #666;
+    font-weight: 600;
+  }
   .contact a {
     color: var(--blue);
     text-decoration: none;
@@ -480,5 +553,43 @@
     .fiche-page {
       padding: 10px;
     }
+    .logement-statut,
+    .logement-contacts {
+      border-left: none;
+      border-top: 1px solid #ddd;
+      padding-left: 0;
+      padding-top: 10px;
+    }
+  }
+  /* INFOS GENERALES TOGGLE */
+  .fiche-section-toggle {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--blue);
+    cursor: pointer;
+    font: inherit;
+  }
+  .fiche-section-toggle h2 {
+    margin: 0;
+  }
+  .fiche-section-toggle + .form-grid {
+    margin-top: 16px;
+  }
+  /* TACHES */
+  .taches-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .taches-header h2 {
+    margin: 0;
   }
 </style>

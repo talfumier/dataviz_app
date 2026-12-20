@@ -151,9 +151,21 @@
     value => {
       filtreLogement.value = String(value ?? '')
     },
-  )
+  )  
+  //Etat de la fenêtre dataviz-fiche (si existante)
+  let ficheWindow = null
+  let windowTimer = null
+  const ficheOpened = ref(false)
+  function openFiche(route) {
+    ficheWindow = openWindow(router, 'dataviz-fiche', route)
+    checkFicheWindow()
+  }
+  function checkFicheWindow() {
+    ficheOpened.value = !!ficheWindow && !ficheWindow.closed
+  }
   // Initialisation
   onMounted(async () => {
+    windowTimer = setInterval(checkFicheWindow, 500)
     window.name = 'dataviz-travaux'
     document.title = 'HHSG - Travaux'
     await init()
@@ -171,6 +183,7 @@
     }
   })
   onUnmounted(() => {
+    clearInterval(windowTimer)
     channel?.close()
   })
 </script>
@@ -179,9 +192,10 @@
     <Header 
       h1="HHSG - Gestion des travaux"
       role="private"
+      :ficheOpened="ficheOpened"
       window='dataviz-travaux'
-      @retour-carte="openWindow(router,'dataviz-carte',{name:'map-private'})"
-      @acces-fiche="openWindow(router,'dataviz-fiche',{name:'fiche-tvx-new'})"
+      @retour-carte="openWindow(router,'dataviz-carte',{name:['admin','private'].includes(role)?'map-private':'map'})"
+      @acces-fiche="openWindow(router,'dataviz-fiche') "
     >      
     </Header>
     <section class="page-content">
@@ -190,8 +204,8 @@
         <h2>Liste des fiches</h2>
         <button
           v-if="canCreate"
-          class="btn-primary max-w"
-          @click="openWindow(router, 'dataviz-fiche', { name: 'fiche-tvx-new' })"
+          class="btn btn-primary max-w"
+          @click="openFiche({ name: 'fiche-tvx-new' })"
         >
           <span class="material-icons">note_add</span>
           Créer une fiche
@@ -291,7 +305,7 @@
             <span class="material-icons">refresh</span>
           </button>
           <button
-            class="btn-text"
+            class="btn btn-text"
             @click="resetFilters"
           >
             Réinitialiser
@@ -416,10 +430,6 @@
               <div
                 class="progress-track"
                 role="progressbar"
-                aria-label="Avancement des tâches"
-                :aria-valuenow="getProgress(fiche)"
-                aria-valuemin="0"
-                aria-valuemax="100"
               >
                 <div
                   class="progress-value"
@@ -440,9 +450,9 @@
             <div class="card-actions">
               <button
                 class="btn-outline"
-                @click="openWindow(router,'dataviz-fiche',{
+                @click="openFiche({
                   name: 'fiche-tvx',
-                  params: { idFichetvx:fiche.idFichetvx }
+                  params: { idFichetvx: fiche.idFichetvx }
                 })"
               >
                 Ouvrir la fiche
@@ -497,50 +507,6 @@
     justify-content: end;
     align-items: center;
     gap: 15px;    
-  }
-  .page-content .btn-primary,
-  .btn-outline,
-  .btn-text {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    padding: 5px 10px;
-    border-radius: 6px;
-    font-family: inherit;
-    font-size: 14px;
-    font-weight: bolder;
-    cursor: pointer;
-  }
-  .page-content .btn-primary {
-    background: var(--blue);
-    color: var(--white);
-    border: 1px solid var(--blue);
-    font-weight: 600;
-  }
-  .btn-primary.max-w {    
-    width:155px;
-  }
-  .btn-outline {
-    background: var(--white);
-    color: var(--blue);
-    border: 1px solid var(--blue);
-  }
-  .btn-text {
-    color: var(--blue);
-    background: transparent;
-    border: none;
-  }
-  .page-content .btn-primary:hover {
-    background: #43399b;
-  }
-  .btn-outline:hover,
-  .btn-text:hover {
-    background: var(--beige);
-  }
-  button:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
   }
   .page-content .btn-primary .material-icons,
   .btn-outline .material-icons,

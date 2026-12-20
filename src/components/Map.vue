@@ -357,7 +357,6 @@
           button.title = isFullscreen
             ? 'Quitter le plein écran'
             : 'Afficher la carte en plein écran'
-          button.setAttribute('aria-label', button.title)
         }
         updateButton()
         L.DomEvent.disableClickPropagation(button)
@@ -413,7 +412,6 @@
       )
       button.type = 'button'
       button.title = 'Actualiser les données de la carte'
-      button.setAttribute('aria-label', button.title)
       button.innerHTML = `
         <span class="material-icons">refresh</span>
       `

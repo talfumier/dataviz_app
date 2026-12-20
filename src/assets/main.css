@@ -36,58 +36,108 @@ margin-bottom: 10px;
 .form-group label {
   font-size: 14px;
   font-weight: 600;
+  color: var(--blue);
 }
-.form-group input,
-.form-group select {
+input, select {
   width: 100%;
-  padding: 11px 12px;
+  padding: 7px 12px;
   border: 1px solid #d6dde5;
   border-radius: 8px;
   font: inherit;
   color: inherit;
   box-sizing: border-box;
+  min-height: 37px;
+  height:37px;
+  max-height: 37px;
 }
-.form-group input:focus,
-.form-group select:focus {
+input:focus,
+select:focus {
   outline: 2px solid #287a57;
   outline-offset: 1px;
 }
-.form-group select:disabled {
+select:disabled {
   opacity: 1;
   background-color: #f2f2f2;
   cursor: default;
 }
+/* BUTTONS */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 6px;
   padding: 5px 10px;
   border: none;
-  border-radius: 8px;
+  border-radius: 6px;
   font: inherit;
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.2s ease;
 }
-.btn-primary {
-  background:var(--cyan);
-  color: var(--white);
-}
-.btn-secondary {
-  background:var(--cyan);
-  color: var(--white);
-  opacity: 0.7;
-  width:100%;
-
-}
 .btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
-.btn-primary:hover:not(:disabled) {
-  background:var(--blue);
+.btn-primary {
+  outline: none;
+  background:var(--cyan);
+  color: var(--white);
 }
+.page-header .btn-primary {
+  font-size: 17px;
+}
+.page-content .btn-primary {
+  font-size:smaller;
+}
+.btn-outline, .btn-text {
+  display: flex;
+  align-items: center;
+  gap:5px;
+  font-size: 14px;
+  border-radius: 6px;
+  padding:5px 10px;
+  font-weight: bolder;
+  cursor: pointer;
+}
+.page-content .btn-primary, .fiche-section .btn-primary {
+  background: var(--blue);
+  color: var(--white);
+}
+.btn-primary.max-w {
+  width: 155px;
+  min-width: 135px;
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--blue);
+}
+.page-content .btn-primary:hover, .fiche-section .btn-primary:hover{
+  background: var(--cyan);
+}
+.btn-secondary {
+  background: var(--cyan);
+  color: var(--white);
+  opacity: 0.7;
+  width: 100%;
+}
+.btn-outline {
+  background: var(--white);
+  color: var(--blue);
+  border: 1px solid var(--blue);
+}
+.btn-text {
+  color: var(--blue);
+  background: transparent;
+  border: none;
+}
+.btn-outline:hover,
+.btn-text:hover {
+  background: var(--beige);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+/* SELECT - INPUT */
 select {
   appearance: none;
   -webkit-appearance: none;
@@ -96,12 +146,28 @@ select {
   background-repeat: no-repeat;
   background-size: 36px 24px;
   background-position: right 5px center;
-  padding-right: 45px;
+  /* padding-right: 45px; */
   cursor: pointer;
 }
+input {
+  max-height: 35px;
+}
 input[type='date']::-webkit-calendar-picker-indicator {
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
   cursor: pointer;
   filter: invert(15%) sepia(48%) saturate(3000%) hue-rotate(235deg) brightness(90%) contrast(95%);
+}
+.rotating-arrow {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%2330277e' d='M4 8 L12 16 L20 8 Z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: 24px 24px;
+  background-position: center;
+  transition: transform 0.2s ease;
+}
+.rotating-arrow.expanded {
+  transform: rotate(180deg);
 }

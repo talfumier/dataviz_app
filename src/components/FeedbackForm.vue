@@ -117,15 +117,12 @@
     <section
       class="feedback-modal"
       role="dialog"
-      aria-modal="true"
-      aria-labelledby="feedback-title"
     >
       <div class="feedback-header">
         <h2 id="feedback-title">Signaler un problème ou poser une question</h2>
         <button
           type="button"
           class="feedback-close"
-          aria-label="Fermer"
           :disabled="sending"
           @click="closeModal"
         >
@@ -168,7 +165,7 @@
           :disabled="sending"
         ></textarea>
         <!-- Champ invisible pour les robots -->
-        <div class="feedback-honeypot" aria-hidden="true">
+        <div class="feedback-honeypot">
           <label for="feedback-website">Site web</label>
           <input
             id="feedback-website"
@@ -195,7 +192,6 @@
           v-if="message"
           :class="['feedback-message', messageType]"
           role="status"
-          aria-live="polite"
         >
           {{ message }}
         </p>
