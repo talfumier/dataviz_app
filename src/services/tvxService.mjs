@@ -48,3 +48,50 @@ export async function loadFichesTvx({ mode = 'list', idFichetvx = null } = {}) {
 export function getNumFiche(fiche) {
   return `${fiche.idLogement}-${String(fiche.numseq).padStart(2, '0')}`
 }
+export async function deleteFicheTvx(idFichetvx) {
+  const output = {
+    error: null,
+  }
+  try {
+    const url = new URL('/.netlify/functions/nf_delete-fiche', window.location.origin)
+    url.searchParams.set('idFichetvx', idFichetvx)
+    const response = await fetch(url, {
+      method: 'DELETE',
+    })
+    if (!response.ok) {
+      throw new Error(await response.text())
+    }
+  } catch (error) {
+    output.error = error.message
+  }
+  return output
+}
+export async function saveFicheTvx(fiche, taches = [], tachesDeleted = []) {
+  const output = {
+    idFichetvx: null,
+    numseq: null,
+    error: null,
+  }
+  try {
+    const response = await fetch('/.netlify/functions/nf_save-fiche', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        fiche,
+        taches,
+        tachesDeleted,
+      }),
+    })
+    if (!response.ok) {
+      throw new Error(await response.text())
+    }
+    const result = await response.json()
+    output.idFichetvx = result.idFichetvx
+    output.numseq = result.numseq
+  } catch (error) {
+    output.error = error.message
+  }
+  return output
+}

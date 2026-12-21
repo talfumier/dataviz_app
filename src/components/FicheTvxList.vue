@@ -8,10 +8,11 @@
   } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import StatutBadge from './StatutBadge.vue'
+  import ConfirmDialog from './ConfirmDialog.vue'
   import {
   loadFichesTvx,
   loadReferentiels,
-  getNumFiche,
+  getNumFiche,deleteFicheTvx
   } from '../services/tvxService.mjs'
   import { normalize,formatDate,openWindow } from '../services/utilityService.mjs'
   import { getStatutStyle } from '../constants/statuts.mjs'
@@ -34,7 +35,10 @@
   const filtreStatut = ref('')
   const filtreType = ref('')
   const search = ref('')
+
+  const deleting = ref(false)
   let channel
+  const confirmDialog = ref(null)
   // Droits
   const canCreate = computed(() =>
     ['admin', 'private'].includes(role.value),
@@ -160,6 +164,39 @@
     ficheWindow = openWindow(router, 'dataviz-fiche', route)
     checkFicheWindow()
   }
+  //Suppression d'une fiche
+  async function deleteFiche(fiche) {
+    if (deleting.value || fiche.idStatut !== 5) return
+    if (!await confirmDialog.value.confirm({
+      title: `Supprimer la fiche ${getNumFiche(fiche)}`,
+      message:
+        'La fiche, l’ensemble de ses tâches et leurs historiques seront définitivement supprimés.\n\n' +
+        'Cette opération est irréversible.',
+      icon: 'delete_forever',
+      confirmLabel: 'Supprimer la fiche',
+      danger: true,
+    })) return
+    deleting.value = true
+    error.value = null
+    try {
+      const result = await deleteFicheTvx(fiche.idFichetvx)
+      if (result.error) {
+        throw new Error(result.error)
+      }
+      // Notification des autres onglets
+      channel?.postMessage({
+        type: 'fiche-deleted',
+        idFichetvx: fiche.idFichetvx,
+        idLogement: fiche.idLogement,
+      })
+      // Actualisation de la liste
+      await updateList()
+    } catch (err) {
+      error.value = err.message
+    } finally {
+      deleting.value = false
+    }
+  }
   function checkFicheWindow() {
     ficheOpened.value = !!ficheWindow && !ficheWindow.closed
   }
@@ -189,16 +226,17 @@
 </script>
 <template>
   <main class="travaux-page">
-    <Header 
-      h1="HHSG - Gestion des travaux"
-      role="private"
-      :ficheOpened="ficheOpened"
-      window='dataviz-travaux'
-      @retour-carte="openWindow(router,'dataviz-carte',{name:['admin','private'].includes(role)?'map-private':'map'})"
-      @acces-fiche="openWindow(router,'dataviz-fiche') "
-    >      
-    </Header>
-    <section class="page-content">
+    <ConfirmDialog ref="confirmDialog" />
+    <div class="sticky">
+      <Header 
+        h1="HHSG - Gestion des travaux"
+        role="private"
+        :ficheOpened="ficheOpened"
+        window='dataviz-travaux'
+        @retour-carte="openWindow(router,'dataviz-carte',{name:['admin','private'].includes(role)?'map-private':'map'})"
+        @acces-fiche="openWindow(router,'dataviz-fiche') "
+      >      
+      </Header>
       <!-- En-tête de la liste -->
       <div class="list-header">
         <h2>Liste des fiches</h2>
@@ -241,6 +279,8 @@
           {{ statut.desc }}
         </button>
       </div>
+    </div>
+    <section class="page-content">
       <!-- Filtres -->
       <div class="filters">
         <div class="field">
@@ -306,6 +346,7 @@
           </button>
           <button
             class="btn btn-text"
+            title="Réinitialiser les filtres"
             @click="resetFilters"
           >
             Réinitialiser
@@ -315,7 +356,7 @@
       <div v-if="loading" class="message">
         Chargement des fiches…
       </div>
-      <div v-if="error" class="error">
+      <div v-if="error" class="message error">
         {{ error }}
       </div>
       <div
@@ -345,24 +386,22 @@
           <div class="fiche-content">
             <!-- Adresse et contacts -->
             <div class="logement-info">
+              <span class="material-icons">location_on</span>
               <div class="logement-adresse">
-                <div class="icon-line">
-                  <span class="material-icons">
-                    location_on
-                  </span>
-                  <strong>{{ fiche.adresse }}</strong>
-                </div>
-                <div v-if="fiche.adresse2">
-                  {{ fiche.adresse2 }}
+                <div class="adresse">                 
+                  {{ fiche.adresse }}
+                </div>                
+                <div class="commune">
+                  {{ fiche.codepostal }}
+                  {{ fiche.commune }}
                 </div>
                 <div
                   v-if="fiche.etage != null && fiche.etage !== ''"
                 >
                   {{ fiche.etage }}
                 </div>
-                <div class="commune">
-                  {{ fiche.codepostal }}
-                  {{ fiche.commune }}
+                <div v-if="fiche.adresse2">
+                  {{ fiche.adresse2 }}
                 </div>
               </div>
               <div class="logement-contact">
@@ -448,6 +487,16 @@
             </div>
             <!-- Ouverture de la fiche -->
             <div class="card-actions">
+               <button
+                  v-show="fiche.idStatut === 5"
+                  type="button"
+                  class="btn btn-primary btn-danger"
+                  title="Supprimer la fiche"
+                  @click.stop="deleteFiche(fiche)"
+                >
+                <span class="material-icons">delete_outline</span>
+                Supprimer
+              </button>
               <button
                 class="btn-outline"
                 @click="openFiche({
@@ -479,13 +528,20 @@
   .travaux-page * {
     box-sizing: border-box;
   }
+   div.sticky {
+    position:sticky;
+    top: 0;
+    z-index: 100;
+    background: var(--white);
+  }
   .page-content {
-    padding: 15px 0;
+    padding: 0 0 15px;
   }
   .list-header,
   .list-toolbar,
   .card-actions,
   .toolbar-actions {
+    position:relative;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -499,7 +555,7 @@
   }
   .list-header h2 {
     margin: 0;
-    font-size: 18px;
+    font-size: 21px;
   }
   /* Boutons */
   .buttons {
@@ -507,11 +563,6 @@
     justify-content: end;
     align-items: center;
     gap: 15px;    
-  }
-  .page-content .btn-primary .material-icons,
-  .btn-outline .material-icons,
-  .btn-text .material-icons {
-    font-size: 19px;
   }
   /* Compteurs des statuts */
   .statut-counters {
@@ -547,6 +598,9 @@
   }
   .counter-selected {
     margin-left: auto;
+  }
+  .btn-text  .material-icons {
+    font-size: 25px;
   }
   /* Filtres */
   .filters {
@@ -611,20 +665,32 @@
     font-weight: 600;
   }
   .fiche-content {
-    padding: 15px;
+    display:grid;
+    grid-template-rows: 1fr 1fr 30px 40px;
+    height: 250px;
+    padding: 5px;
   }
   /* Adresse et contacts */
   .logement-info {
     display: grid;
-    grid-template-columns: 1.2fr 1fr;
+    grid-template-columns: 15px 1.2fr 1fr;
     gap: 12px;
   }
   .logement-adresse,
   .logement-contact {
     min-width: 0;
     overflow-wrap: anywhere;
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.6;
+  }
+  .logement-info .material-icons {
+    font-size: 25px;
+    flex-shrink: 0;
+  }
+  .logement-adresse .adresse {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
   }
   .logement-contact {
     border-left: 1px solid #ddd;
@@ -652,8 +718,8 @@
     color: #007eaf;
     text-decoration: none;
   }
-  .commune {
-    font-weight: 600;
+  .adresse,.commune {
+    font-weight: 700;
   }
   /* Détails de la fiche */
   .fiche-details {
@@ -697,22 +763,23 @@
   .progress-value.completed {
     background: #278447;
   }
-  .card-actions {
-    justify-content: flex-end;
+  .card-actions {    
+    justify-content: right;
+  }
+  .card-actions .btn-danger {
+    position:absolute;
+    left:0;
+  }
+  .card-actions .btn-outline {
+    /* position:absolute; */
+    right:0;
+    
   }
   .secondary-text {
     color: #777;
     font-size: 12px;
   }
-  .message,
-  .error {
-    text-align: center;
-    padding: 20px;
-  }
-  .error {
-    color: #c10015;
-  }
-  /* Smartphone */
+   /* Smartphone */
   @media (max-width: 850px) {
     .fiche-list {
       grid-template-columns: 1fr;

@@ -40,3 +40,7 @@ export function openWindow(router, name, route = null) {
   page.focus()
   return page
 }
+export function modifyError(error) {
+  //Provide additional details on error message
+  if (['Accès non autorisé'].includes(error)) return `${error} - authentification nécessaires`
+}

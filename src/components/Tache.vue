@@ -58,7 +58,6 @@
         {{ statut?.desc ?? '' }}
       </span>
       <button
-        v-if="tache.idTache === null"
         type="button"
         class="btn-remove"
         title="Retirer la tâche"

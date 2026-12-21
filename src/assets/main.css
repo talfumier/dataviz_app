@@ -38,7 +38,7 @@ margin-bottom: 10px;
   font-weight: 600;
   color: var(--blue);
 }
-input, select {
+input:not(.leaflet-control-layers-selector), select {
   width: 100%;
   padding: 7px 12px;
   border: 1px solid #d6dde5;
@@ -99,7 +99,8 @@ select:disabled {
   font-weight: bolder;
   cursor: pointer;
 }
-.page-content .btn-primary, .fiche-section .btn-primary {
+.page-content .btn-primary, .fiche-section .btn-primary, .list-header .btn-primary {
+  font-size: 14px;
   background: var(--blue);
   color: var(--white);
 }
@@ -137,6 +138,18 @@ button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
+.btn-primary.btn-positive {
+  background-color: hsl(125, 74%, 42%);
+}
+.btn-primary.btn-danger {
+  background-color: #b91c1c;
+}
+.btn-positive:hover:not(:disabled) {
+  background-color: darkgreen;
+}
+.btn-danger:hover:not(:disabled) {
+  background-color: #991b1b;
+}
 /* SELECT - INPUT */
 select {
   appearance: none;
@@ -170,4 +183,24 @@ input[type='date']::-webkit-calendar-picker-indicator {
 }
 .rotating-arrow.expanded {
   transform: rotate(180deg);
+}
+/* Loading and error messages */
+div.message {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+div.message, p.message {
+  min-height: 20px;
+  line-height: 20px;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+  padding: 20px;
+}
+div.message.error,p.message.error {
+  color:#c10015;
+}
+div.message.hidden,p.message.hidden {
+  visibility: hidden;
 }

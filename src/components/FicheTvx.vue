@@ -1,12 +1,14 @@
 <script setup>
-  import { ref, computed, watch } from 'vue'
+  import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import Header from '@/components/Header.vue'
   import Tache from './Tache.vue'
+  import ConfirmDialog from './ConfirmDialog.vue'
   import {
     loadFichesTvx,
     loadReferentiels,
-    getNumFiche
+    getNumFiche,
+    saveFicheTvx
   } from '@/services/tvxService.mjs'
   import { openWindow,formatDateInput,normalize } from '@/services/utilityService.mjs'
 
@@ -21,9 +23,13 @@
   const fiche = ref(null)
   const infosExpanded = ref(false)
   const taches = ref([])
+  const tachesDeleted=ref([])
   const logements = ref([])
   const statuts = ref([])
   const types = ref([])
+  
+  let channel
+  const confirmDialog = ref(null)
 
   const idFichetvx = computed(() =>
     route.params.idFichetvx ?? null
@@ -102,9 +108,92 @@
       date_fin: null
     }
   }
+  //Etat initial
+  const initialState = ref(null)
+  function getCurrentState() {
+    return JSON.stringify({
+      fiche: fiche.value,
+      taches: taches.value,
+      tachesDeleted: tachesDeleted.value,
+    })
+  }
+  const isModified = computed(() => {
+    return initialState.value !== null &&
+      getCurrentState() !== initialState.value
+  })
+  const canSave = computed(() => {
+    return isValid.value &&
+      isModified.value &&
+      !saving.value &&
+      !loading.value
+  })
+  //Enregister la fiche
+  async function saveFiche() {
+    if (!canSave.value) return
+    saving.value = true
+    try {
+      const result = await saveFicheTvx(
+        fiche.value,
+        taches.value,
+        tachesDeleted.value
+      )
+      if (result.error) {
+        window.alert(result.error)
+        return
+      }
+      // Notification des autres fenêtres
+      channel?.postMessage({
+        type: 'fiche-updated',
+        idFichetvx: result.idFichetvx,
+      })
+      if (isCreation.value) {
+        // Passage du mode création au mode modification
+        await router.replace({
+          name: 'fiche-tvx',
+          params: {
+            idFichetvx: result.idFichetvx,
+          },
+        })
+      } else {
+        // Rechargement de la fiche et de ses tâches
+        await init()
+      }
+    } catch (error) {
+      window.alert(error.message)
+    } finally {
+      saving.value = false
+    }
+  }
+  //Revenir à la version enregistrée (modification) ou aux valeurs par défaut (création)  
+  const canUndo = computed(() => {
+    return isModified.value &&
+      !saving.value &&
+      !loading.value
+  })
+  async function undoFiche() {
+    if (!canUndo.value) return
+    if (!await confirmDialog.value.confirm({
+      title: 'Annuler les modifications',
+      message: 'Toutes les modifications non enregistrées seront perdues.',
+      icon: 'undo',
+      confirmLabel: 'Confirmer',
+      cancelLabel: 'Continuer la saisie',
+    })) return
+    const state = JSON.parse(initialState.value)
+    fiche.value = state.fiche
+    taches.value = state.taches
+    tachesDeleted.value = state.tachesDeleted
+  }
+  //Initialisation
   async function init() {
+    fiche.value = null
+    taches.value = []
+    tachesDeleted.value = []
+    initialState.value = null
     loading.value = true
     error.value = null
+    initialState.value = null
+    getCurrentState() 
     try {
       const [result, refs] = await Promise.all([
         loadFichesTvx({
@@ -141,6 +230,7 @@
           date_res: formatDateInput(tache.date_res)
         }))
       }
+      initialState.value = getCurrentState()  //Initialiser l'état initial'
       infosExpanded.value = isCreation.value
     } catch (err) {
       error.value = err.message
@@ -178,29 +268,80 @@
   function addTache() {
     taches.value.push(newTache())
   }
-  function removeTache(index) {
-    if (taches.value[index].idTache !== null) return
+  async function removeTache(index) {
+    const tache = taches.value[index]
+    if (!tache) return
+    if (!await confirmDialog.value.confirm({
+      title: `Supprimer la tâche n° ${index + 1}`,
+      message: tache.idTache != null
+        ? 'La tâche et son historique seront définitivement supprimés lors de l’enregistrement de la fiche.'
+        : 'Confirmez-vous la suppression de cette tâche ?',
+      icon: 'delete',
+      confirmLabel: 'Supprimer',
+      danger: true,
+    })) return
+    if (tache.idTache != null) {
+      tachesDeleted.value.push(tache.idTache)
+    }
     taches.value.splice(index, 1)
   }
+  onMounted(() => {
+    channel = new BroadcastChannel('dataviz-travaux')
+    channel.onmessage = async (event) => {
+      if (
+        event.data?.type === 'fiche-deleted' &&
+        !isCreation.value &&
+        String(event.data.idFichetvx) === String(idFichetvx.value)
+      ) {
+        await init()
+      }
+    }
+  })
+  onUnmounted(() => {
+    channel?.close()
+    channel = null
+  })
 </script>
 
 <template>
   <main class="fiche-page">
-    <Header
-      h1="HHSG - Fiche de travaux"
-      role="private"
-      window='dataviz-fiche'
-      @retour-liste="openWindow(router,'dataviz-travaux',{name:'travaux'})"
-    >      
-    </Header>
-    <h2>{{ titre }}</h2>
-    <p v-if="loading">
-      Chargement...
-    </p>
-    <p v-else-if="error" class="error">
-      {{ error }}
-    </p>
-    <template v-else-if="fiche">
+    <ConfirmDialog ref="confirmDialog" />
+    <div class="sticky">
+      <Header
+        h1="HHSG - Fiche de travaux"
+        role="private"
+        window='dataviz-fiche'
+        @retour-liste="openWindow(router,'dataviz-travaux',{name:'travaux'})"
+      >      
+      </Header>
+      <div class="fiche-title">
+        <h2>{{ titre }}</h2>
+        <p class="message" :class="{ 'hidden': !loading && !error,'error':error}">
+          {{ `${error?error:(!error && loading?'Chargement...':'')}` }}
+        </p>
+        <div class="fiche-actions">
+          <button
+            type="button"
+            class="btn btn-primary undo"
+            :disabled="!canUndo"
+            title="Annuler les modifications"
+            @click="undoFiche"
+          >
+            <span class="material-icons">undo</span>
+          </button>
+          <button
+            type="button"
+            class="btn btn-primary btn-positive"
+            :disabled="!canSave"
+            @click="saveFiche"
+          >
+            <span class="material-icons">save</span>
+            {{ saving ? 'Enregistrement...' : 'Enregistrer' }}
+          </button>
+        </div>
+      </div>
+    </div>
+    <template v-if="fiche && !loading && !error">
       <!-- LOGEMENT RECHERCHE ET SELECTION -->
       <section class="fiche-section">
         <div v-if="isCreation" class="form-group">
@@ -393,6 +534,7 @@
           <button
             type="button"
             class="btn btn-primary"
+            :disabled="isCreation"
             @click="addTache"
           >
             <span class="material-icons">add</span>
@@ -401,6 +543,9 @@
         </div>
         <p v-if="!taches.length">
           Aucune tâche enregistrée
+        </p>
+        <p v-if="isCreation">
+          <strong>Enregistrez la fiche avant de pouvoir ajouter des tâches.</strong>
         </p>
         <Tache
           v-for="(tache, index) in taches"
@@ -429,6 +574,12 @@
   .fiche-page * {
     box-sizing: border-box;
   } 
+  div.sticky {
+    position:sticky;
+    top: 0;
+    z-index: 100;
+    background: var(--white);
+  }
   .fiche-section {
     background-color: var(--white);
     border: 1px solid #d6dde5;
@@ -440,6 +591,28 @@
     color: var(--blue);
     font-size: 18px;
     margin: 0 0 10px;
+  }
+  .fiche-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .fiche-title h2 {
+    margin: 0;
+  }
+  .fiche-title .btn {
+    flex-shrink: 0;
+  }
+  .fiche-actions {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .btn.btn-primary.undo {
+    background-color: grey;
   }
   /* RECHERCHE ET SELECTION DES LOGEMENTS */
   .logement-select {
