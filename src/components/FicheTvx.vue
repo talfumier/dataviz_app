@@ -1,5 +1,5 @@
 <script setup>
-  import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+  import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import Header from '@/components/Header.vue'
   import Tache from './Tache.vue'
@@ -10,6 +10,7 @@
     getNumFiche,
     saveFicheTvx
   } from '@/services/tvxService.mjs'
+  import {uploadFile} from '../services/fileService.mjs'
   import { openWindow,formatDateInput,normalize } from '@/services/utilityService.mjs'
 
   const route = useRoute()
@@ -27,6 +28,16 @@
   const logements = ref([])
   const statuts = ref([])
   const types = ref([])
+  const FILE_FIELDS = {
+    pb1: 'idFichier_pb1',
+    pb2: 'idFichier_pb2',
+    res1: 'idFichier_res1',
+    res2: 'idFichier_res2',
+  }
+  const processingFiles = ref(0)
+  const isProcessingFiles = computed(
+    () => processingFiles.value > 0
+  )
   
   let channel
   const confirmDialog = ref(null)
@@ -92,7 +103,11 @@
   const isValid = computed(() =>
     !!fiche.value?.idLogement &&
     !!fiche.value?.idType &&
-    !!fiche.value?.idStatut
+    !!fiche.value?.idStatut&&
+    taches.value.every(tache =>
+      !!tache.idType &&
+      !!tache.idStatut
+    )
   )
   function newFiche() {
     return {
@@ -115,39 +130,56 @@
       fiche: fiche.value,
       taches: taches.value,
       tachesDeleted: tachesDeleted.value,
-    })
+    },
+    (key, value) => {
+      if (value instanceof File) {
+        return {
+          name: value.name,
+          size: value.size,
+          type: value.type,
+          lastModified: value.lastModified,
+        }
+      }
+      return value
+    }
+  )
   }
   const isModified = computed(() => {
     return initialState.value !== null &&
       getCurrentState() !== initialState.value
   })
-  const canSave = computed(() => {
-    return isValid.value &&
+ const canSave = computed(
+    () =>
+      isValid.value &&
       isModified.value &&
       !saving.value &&
-      !loading.value
-  })
-  //Enregister la fiche
+      !loading.value &&
+      !isProcessingFiles.value
+  )
+  //Enregister la fiche    
   async function saveFiche() {
     if (!canSave.value) return
     saving.value = true
     try {
+      // PREPARATION DES TACHES ET UPLOAD DES FICHIERS
+      const preparedTaches = await prepareTaches()
+      // ENREGISTREMENT DE LA FICHE
       const result = await saveFicheTvx(
         fiche.value,
-        taches.value,
-        tachesDeleted.value
+        preparedTaches,
+        tachesDeleted.value,
       )
       if (result.error) {
         window.alert(result.error)
         return
       }
-      // Notification des autres fenêtres
+      // NOTIFICATION DES AUTRES FENETRES
       channel?.postMessage({
         type: 'fiche-updated',
         idFichetvx: result.idFichetvx,
       })
       if (isCreation.value) {
-        // Passage du mode création au mode modification
+        // PASSAGE DU MODE CREATION AU MODE MODIFICATION
         await router.replace({
           name: 'fiche-tvx',
           params: {
@@ -155,7 +187,7 @@
           },
         })
       } else {
-        // Rechargement de la fiche et de ses tâches
+        // RECHARGEMENT DE LA FICHE ET DE SES TACHES
         await init()
       }
     } catch (error) {
@@ -165,11 +197,13 @@
     }
   }
   //Revenir à la version enregistrée (modification) ou aux valeurs par défaut (création)  
-  const canUndo = computed(() => {
-    return isModified.value &&
+  const canUndo = computed(
+    () =>
+      isModified.value &&
       !saving.value &&
-      !loading.value
-  })
+      !loading.value &&
+      !isProcessingFiles.value
+  )
   async function undoFiche() {
     if (!canUndo.value) return
     if (!await confirmDialog.value.confirm({
@@ -227,7 +261,8 @@
         // Récupération et formatage des dates des tâches
         taches.value = (result.taches ?? []).map(tache => ({
           ...tache,
-          date_res: formatDateInput(tache.date_res)
+          date_res: formatDateInput(tache.date_res),
+          files: newFileSlots(tache),
         }))
       }
       initialState.value = getCurrentState()  //Initialiser l'état initial'
@@ -262,7 +297,8 @@
       idFichier_res1: null,
       idFichier_res2: null,
       date_res: '',
-      intervenant: ''
+      intervenant: '',
+      files: newFileSlots(),
     }
   }
   function addTache() {
@@ -285,6 +321,102 @@
     }
     taches.value.splice(index, 1)
   }
+  //FILE SLOTS
+  function newFileSlot(fichier = null) {
+    return {
+      fichier,
+      pendingFile: null,
+      removed: false,
+    }
+  }
+  function newFileSlots(tache = null) {
+    return {
+      pb1: newFileSlot(tache?.fichier_pb1 ?? null),
+      pb2: newFileSlot(tache?.fichier_pb2 ?? null),
+      res1: newFileSlot(tache?.fichier_res1 ?? null),
+      res2: newFileSlot(tache?.fichier_res2 ?? null),
+    }
+  }
+  function onFileProcessing(processing) {
+    if (processing) {
+      processingFiles.value++
+    } else {
+      processingFiles.value = Math.max(
+        0,
+        processingFiles.value - 1
+      )
+    }
+  }  
+  // PREPARATION DES TACHES
+  async function prepareTaches() {
+    const preparedTaches = []
+    for (const tache of taches.value) {
+      // COPIE DE LA TACHE SANS LES DONNEES LOCALES
+      const {
+        files,
+        fichier_pb1,
+        fichier_pb2,
+        fichier_res1,
+        fichier_res2,
+        ...preparedTache
+      } = tache
+      // TRAITEMENT DES FICHIERS
+      for (const [slot, field] of Object.entries(FILE_FIELDS)) {
+        const fileSlot = files[slot]
+        if (fileSlot.pendingFile) {
+          // UPLOAD D'UN NOUVEAU FICHIER
+          const result = await uploadFile(
+            fileSlot.pendingFile,
+            tache.idTache,
+          )
+          if (result.error) {
+            throw new Error(result.error)
+          }
+          preparedTache[field] = result.data.idFichier
+        } else if (fileSlot.removed) {
+          // SUPPRESSION DE LA REFERENCE
+          preparedTache[field] = null
+        } else {
+          // CONSERVATION DE LA REFERENCE EXISTANTE
+          preparedTache[field] = tache[field] ?? null
+        }
+      }
+      preparedTaches.push(preparedTache)
+    }
+    return preparedTaches
+  }
+  //Sticky header
+  const infosHeader = ref(null)
+  const isInfosSticky = ref(false)
+  function checkInfosSticky() {
+    const header = infosHeader.value
+    const content = infosContent.value
+    if (!header || !content || !infosExpanded.value) {
+      isInfosSticky.value = false
+      return
+    }
+    isInfosSticky.value =
+      content.getBoundingClientRect().top <
+      header.getBoundingClientRect().bottom - 2
+  }
+  const infosContent = ref(null)
+  const infosAnchor = ref(null)
+  async function toggleInfosExpanded() {
+    if (infosExpanded.value && !isInfosSticky.value) {
+      // REPLIER LES INFORMATIONS GENERALES
+      infosExpanded.value = false
+    } else {
+      // DEPLIER OU REVENIR AU DEBUT DU CONTENU
+      infosExpanded.value = true
+      await nextTick()
+      infosAnchor.value?.scrollIntoView({
+        behavior: 'instant',
+        block: 'start',
+      })
+    }
+    await nextTick()
+    checkInfosSticky()
+  }
   onMounted(() => {
     channel = new BroadcastChannel('dataviz-travaux')
     channel.onmessage = async (event) => {
@@ -296,10 +428,17 @@
         await init()
       }
     }
+    window.addEventListener('scroll', checkInfosSticky, {
+      passive: true,
+    })
+    window.addEventListener('resize', checkInfosSticky)
+    checkInfosSticky()
   })
   onUnmounted(() => {
     channel?.close()
     channel = null
+    window.removeEventListener('scroll', checkInfosSticky)
+    window.removeEventListener('resize', checkInfosSticky)
   })
 </script>
 
@@ -319,12 +458,12 @@
         <p class="message" :class="{ 'hidden': !loading && !error,'error':error}">
           {{ `${error?error:(!error && loading?'Chargement...':'')}` }}
         </p>
-        <div class="fiche-actions">
+        <div v-if="fiche && !error" class="fiche-actions">
           <button
             type="button"
             class="btn btn-primary undo"
             :disabled="!canUndo"
-            title="Annuler les modifications"
+            tooltip="Annuler les modifications"
             @click="undoFiche"
           >
             <span class="material-icons">undo</span>
@@ -336,7 +475,7 @@
             @click="saveFiche"
           >
             <span class="material-icons">save</span>
-            {{ saving ? 'Enregistrement...' : 'Enregistrer' }}
+            {{saving? 'Enregistrement...': isProcessingFiles? 'Préparation...': 'Enregistrer'}}
           </button>
         </div>
       </div>
@@ -443,20 +582,39 @@
           </div>
         </div>
       </section>
-      <!-- INFORMATIONS GENERALES -->
-      <section class="fiche-section">
-        <button
-          type="button"
-          class="fiche-section-toggle"
-          @click="infosExpanded = !infosExpanded"
+     <!-- INFORMATIONS GENERALES -->
+      <section class="fiche-section infos-section">
+        <div ref="infosAnchor" class="infos-anchor"></div>
+        <div
+          ref="infosHeader"
+          class="infos-header"
+          :class="{ collapsed: !infosExpanded }"
         >
-          <h2>Informations générales</h2>
-          <span
-            class="rotating-arrow"
-            :class="{ expanded: infosExpanded }"
-          ></span>
-        </button>
-        <div v-show="infosExpanded" class="form-grid">
+          <button
+            type="button"
+            class="fiche-section-toggle"
+            @click="toggleInfosExpanded"
+          >
+            <span
+              class="rotating-arrow"
+              :class="{ expanded: infosExpanded && !isInfosSticky }"
+            ></span>
+            <h2>Informations générales</h2>
+          </button>
+          <button
+            type="button"
+            class="btn btn-primary"
+            :disabled="isCreation || saving || isProcessingFiles"
+            @click="addTache"
+          >
+            <span class="material-icons">add</span>
+            Ajouter une tâche
+          </button>
+        </div>
+        <div v-show="infosExpanded" 
+          ref="infosContent"
+          class="form-grid infos-content"
+          >
           <div class="form-group">
             <label for="type">Type de travaux *</label>
             <select id="type" v-model="fiche.idType" required>
@@ -531,15 +689,6 @@
       <section class="fiche-section">
         <div class="taches-header">
           <h2>Tâches ({{ taches.length }})</h2>
-          <button
-            type="button"
-            class="btn btn-primary"
-            :disabled="isCreation"
-            @click="addTache"
-          >
-            <span class="material-icons">add</span>
-            Ajouter une tâche
-          </button>
         </div>
         <p v-if="!taches.length">
           Aucune tâche enregistrée
@@ -552,11 +701,13 @@
           :key="tache.idTache !== null
             ? `db-${tache.idTache}`
             : `new-${tache.clientKey}`"
+          :saving="saving"
           v-model="taches[index]"
           :numero="index + 1"
           :statuts="statutsTache"
           :types="typesTache"
           @remove="removeTache(index)"
+          @processing="onFileProcessing"
         />
       </section>
     </template>
@@ -570,6 +721,8 @@
     color: var(--blue);
     font-size: 14px;
     padding:0 12px 12px;
+    --fiche-sticky-height: 157px;
+    --tache-header-height: 56px;
   }
   .fiche-page * {
     box-sizing: border-box;
@@ -586,6 +739,57 @@
     border-radius: 10px;
     padding: 10px 10px 10px;
     margin-bottom: 16px;
+  }
+  .fiche-section:has(.taches-header) {
+    border-radius: 0;
+  }
+  .infos-section {
+    display: contents;
+  }
+  .infos-header {
+    position: sticky;
+    top: 157px;
+    z-index: 21;
+    height: 56px;
+    box-sizing: border-box;
+    background-color: var(--beige);
+    width: 100%;
+    border: 1px solid #d6dde5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 12px;
+  }
+  .infos-header .rotating-arrow {
+    transform: rotate(0deg);
+  }
+  .infos-header .rotating-arrow.expanded {
+    transform: rotate(180deg);
+  }
+  .infos-header .fiche-section-toggle {
+    flex: 1;
+    width: auto;
+    padding: 0;
+    background: transparent;
+    border: none;
+    justify-content: flex-start;
+    gap: 8px;
+  }
+  .infos-header .btn {
+    flex-shrink: 0;
+  }
+  .infos-content {
+    scroll-margin-top: 206px;
+    border: 1px solid #d6dde5;
+    border-top: none;
+    border-radius: 0 0 8px 8px;
+    margin-bottom: 12px;
+  }
+  .infos-anchor {
+    height: 0;
+    scroll-margin-top: 15px;
+    pointer-events: none;
   }
   .fiche-section h2 {
     color: var(--blue);
@@ -677,8 +881,8 @@
   .form-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0 10px;
-    background-color: var(--beige);
+    gap: 0 10px;    
+    background-color: var(--white);
     padding:16px;
   }
   .logement-info {
@@ -737,21 +941,18 @@
   /* INFOS GENERALES TOGGLE */
   .fiche-section-toggle {
     display: flex;
-    justify-content: space-between;
+    justify-content: flex-start;
     align-items: center;
+    gap: 8px;
     width: 100%;
-    padding: 0;
-    border: none;
-    background: transparent;
+    padding: 12px;
     color: var(--blue);
     cursor: pointer;
     font: inherit;
+    text-align: left;
   }
   .fiche-section-toggle h2 {
     margin: 0;
-  }
-  .fiche-section-toggle + .form-grid {
-    margin-top: 16px;
   }
   /* TACHES */
   .taches-header {

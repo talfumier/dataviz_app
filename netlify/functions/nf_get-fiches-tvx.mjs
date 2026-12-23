@@ -142,10 +142,23 @@ export default async (request) => {
     // TACHES
     if (mode === 'edit') {
       queries.push(sql`
-        SELECT *
-        FROM public.ttache
-        WHERE "idFichetvx" = ${idFichetvx}::integer
-        ORDER BY "idTache"
+        SELECT
+          t.*,
+          to_jsonb(pb1) AS fichier_pb1,
+          to_jsonb(pb2) AS fichier_pb2,
+          to_jsonb(res1) AS fichier_res1,
+          to_jsonb(res2) AS fichier_res2
+        FROM public.ttache t
+        LEFT JOIN public.tfichier pb1
+            ON pb1."idFichier" = t."idFichier_pb1"
+        LEFT JOIN public.tfichier pb2
+            ON pb2."idFichier" = t."idFichier_pb2"
+        LEFT JOIN public.tfichier res1
+            ON res1."idFichier" = t."idFichier_res1"
+        LEFT JOIN public.tfichier res2
+            ON res2."idFichier" = t."idFichier_res2"
+        WHERE t."idFichetvx" = ${idFichetvx}
+        ORDER BY t.date_creation, t."idTache"
       `)
     }
     // TRANSACTION SQL

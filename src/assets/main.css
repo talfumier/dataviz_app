@@ -204,3 +204,34 @@ div.message.error,p.message.error {
 div.message.hidden,p.message.hidden {
   visibility: hidden;
 }
+/* Tooltips > title property replaced by tooltip */  
+[tooltip] {
+  position: relative;
+}
+[tooltip]::after {
+  content: attr(tooltip);
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: grey;
+  color: var(--white);
+  font-size: 13px;
+  font-weight: normal;
+  padding: 6px 12px;
+  border-radius: 6px;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 20%);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.15s;
+  z-index: 1000;
+}
+
+[tooltip]:hover::after,
+[tooltip]:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0.4s;
+}

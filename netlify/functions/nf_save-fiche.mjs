@@ -1,6 +1,8 @@
 import { sql } from '../lib/nf_database.mjs'
 import { nf_isAuthenticated, nf_isSameOrigin } from '../lib/nf_utilities.mjs'
 
+const FILE_FIELDS = ['idFichier_pb1', 'idFichier_pb2', 'idFichier_res1', 'idFichier_res2']
+
 function validId(value) {
   return Number.isInteger(value) && value > 0 && value <= 2147483647
 }
@@ -120,6 +122,22 @@ export default async (request) => {
     ) {
       return new Response('Liste des tâches à supprimer non valide', { status: 400 })
     }
+    // VALIDATION DES REFERENCES FICHIERS
+    for (const tache of taches) {
+      for (const field of FILE_FIELDS) {
+        const idFichier = tache[field]
+        if (idFichier !== null && !validId(idFichier)) {
+          return new Response('Identifiant fichier non valide', {
+            status: 400,
+          })
+        }
+        if (tache.idTache == null && idFichier !== null) {
+          return new Response('La tâche doit être enregistrée avant d’ajouter des fichiers', {
+            status: 400,
+          })
+        }
+      }
+    }
     // INITIALISATION DE LA TRANSACTION
     const queries = [
       sql`SET LOCAL TIME ZONE 'Europe/Paris'`,
@@ -223,6 +241,10 @@ export default async (request) => {
             res_desc = ${tache.res_desc || null},
             intervenant = ${tache.intervenant || null},
             date_res = ${tache.date_res || null}::date,
+            "idFichier_pb1" = ${tache.idFichier_pb1},
+            "idFichier_pb2" = ${tache.idFichier_pb2},
+            "idFichier_res1" = ${tache.idFichier_res1},
+            "idFichier_res2" = ${tache.idFichier_res2},
             date_modif = DEFAULT
           WHERE "idTache" = ${tache.idTache}
             AND "idFichetvx" = ${idFichetvx}
@@ -232,14 +254,22 @@ export default async (request) => {
               pb_desc,
               res_desc,
               intervenant,
-              date_res
+              date_res,
+              "idFichier_pb1",
+              "idFichier_pb2",
+              "idFichier_res1",
+              "idFichier_res2"
             ) IS DISTINCT FROM (
               ${tache.idType}::integer,
               ${tache.idStatut}::integer,
               ${tache.pb_desc || null}::text,
               ${tache.res_desc || null}::text,
               ${tache.intervenant || null}::text,
-              ${tache.date_res || null}::date
+              ${tache.date_res || null}::date,
+              ${tache.idFichier_pb1}::integer,
+              ${tache.idFichier_pb2}::integer,
+              ${tache.idFichier_res1}::integer,
+              ${tache.idFichier_res2}::integer
             )
         `)
       }
@@ -263,7 +293,12 @@ export default async (request) => {
     if (error.code === '22012') {
       return new Response('Fiche, logement ou tâche non valide', { status: 409 })
     }
-    console.error('Erreur enregistrement fiche de travaux', error.code ?? error.name)
+    if (error.code === '23503') {
+      return new Response('Une référence de la fiche ou de ses tâches est inexistante', {
+        status: 409,
+      })
+    }
+    console.error('Erreur enregistrement fiche de travaux', error)
     return new Response('Erreur serveur', { status: 500 })
   }
 }

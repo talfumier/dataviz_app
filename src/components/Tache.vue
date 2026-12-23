@@ -1,5 +1,6 @@
 <script setup>
-  import { ref, computed } from 'vue'
+  import { ref, computed,nextTick, onMounted, onUnmounted } from 'vue'
+  import FileSlot from './FileSlot.vue'
 
   const props = defineProps({
     numero: {
@@ -13,6 +14,32 @@
     types: {
       type: Array,
       default: () => []
+    },
+    files: {
+      pb1: {
+        fichier: null,
+        pendingFile: null,
+        removed: false,
+      },
+      pb2: {
+        fichier: null,
+        pendingFile: null,
+        removed: false,
+      },
+      res1: {
+        fichier: null,
+        pendingFile: null,
+        removed: false,
+      },
+      res2: {
+        fichier: null,
+        pendingFile: null,
+        removed: false,
+      },
+    },
+    saving: {
+      type: Boolean,
+      default: false,
     }
   })
 
@@ -21,9 +48,10 @@
     required: true
   }) 
 
-  const emit = defineEmits(['remove'])
+  const emit = defineEmits(['remove','processing'])
 
   const expanded = ref(true)
+  const tacheHeader = ref(null)
 
   const statut = computed(() =>
     props.statuts.find(s =>
@@ -35,19 +63,67 @@
       t.idType === tache.value.idType
     ) ?? null
   )
+  const canAddFiles = computed(() => {
+    return (
+      Number.isInteger(tache.value.idTache) &&
+      tache.value.idTache > 0 &&
+      !!tache.value.files
+    )
+  })
+  //Sticky headers
+  const isSticky = ref(false)
+  function checkSticky() {
+    const header = tacheHeader.value
+    const content = tacheContent.value
+    if (!header || !content || !expanded.value) {
+      isSticky.value = false
+      return
+    }
+    isSticky.value =
+      content.getBoundingClientRect().top <
+      header.getBoundingClientRect().bottom - 2
+  }
+  const tacheContent = ref(null)
+  async function toggleExpanded() {
+    if (expanded.value && !isSticky.value) {
+      // REPLIER LA TACHE
+      expanded.value = false
+    } else {
+      // DEPLIER OU REVENIR AU DEBUT DE LA TACHE
+      expanded.value = true
+      await nextTick()
+      tacheContent.value?.scrollIntoView({
+        behavior: 'instant',
+        block: 'start',
+      })
+    }
+    await nextTick()
+    checkSticky()
+  }
+  onMounted(() => {
+    window.addEventListener('scroll', checkSticky, {
+      passive: true,
+    })
+    window.addEventListener('resize', checkSticky)
+    checkSticky()
+  })
+  onUnmounted(() => {
+    window.removeEventListener('scroll', checkSticky)
+    window.removeEventListener('resize', checkSticky)
+  })
 </script>
 <template>
-  <article class="tache">
+  <article class="tache" :style="{ '--tache-index': numero - 1 }">
     <!-- ENTETE DE LA TACHE -->
-    <div class="tache-header">
+    <div class="tache-header" ref="tacheHeader">
       <button
         type="button"
         class="tache-toggle"
-        @click="expanded = !expanded"
+        @click="toggleExpanded"
       >
         <span
           class="rotating-arrow"
-          :class="{ expanded: expanded }"
+          :class="{ expanded: expanded && !isSticky }"
         ></span>
         <strong>Tâche n° {{ numero }}</strong>
         <span v-if="type">
@@ -60,14 +136,14 @@
       <button
         type="button"
         class="btn-remove"
-        title="Retirer la tâche"
+        tooltip="Retirer la tâche"
         @click="emit('remove')"
       >
         <span class="material-icons">delete_outline</span>
       </button>
     </div>
     <!-- CONTENU DE LA TACHE -->
-    <div v-show="expanded" class="tache-content">
+    <div v-show="expanded" class="tache-content" ref="tacheContent">
       <div class="form-grid">
         <div class="form-group">
           <label>Type de tâche *</label>
@@ -107,8 +183,28 @@
             rows="4"
             placeholder="Décrire le problème constaté..."
           ></textarea>
+          <div v-if="canAddFiles" class="tache-files">
+            <FileSlot
+              v-model="tache.files.pb1"
+              :id-tache="tache.idTache"
+              :disabled="tache.idFichier_pb1 != null &&
+                !tache.files.pb1.fichier"
+              @processing="emit('processing', $event)"
+            />
+            <FileSlot
+              v-model="tache.files.pb2"
+              :id-tache="tache.idTache"
+              :disabled="tache.idFichier_pb2 != null &&
+                !tache.files.pb2.fichier"
+              @processing="emit('processing', $event)"
+            />
+          </div>
+          <!-- MESSAGE NOUVELLE TACHE -->
+          <div v-else class="tache-files-message">
+            <span class="material-icons">info_outline</span>
+            Enregistrez la tâche avant d'ajouter des fichiers.
+          </div>
         </div>
-        <!-- Photos du problème à intégrer ultérieurement -->
       </section>
       <!-- RESOLUTION -->
       <section class="tache-section">
@@ -120,8 +216,23 @@
             rows="4"
             placeholder="Décrire l'intervention réalisée..."
           ></textarea>
+          <div v-if="canAddFiles" class="tache-files">
+            <FileSlot
+              v-model="tache.files.res1"
+              :id-tache="tache.idTache"
+              :disabled="tache.idFichier_res1 != null &&
+                !tache.files.res1.fichier"
+              @processing="emit('processing', $event)"
+            />
+            <FileSlot
+              v-model="tache.files.res2"
+              :id-tache="tache.idTache"
+              :disabled="tache.idFichier_res2 != null &&
+                !tache.files.res2.fichier"
+              @processing="emit('processing', $event)"
+            />
+          </div>
         </div>
-        <!-- Photos de la résolution à intégrer ultérieurement -->
         <div class="form-grid">
           <div class="form-group">
             <label>Intervenant</label>
@@ -144,19 +255,21 @@
 </template>
 <style scoped>
   .tache {
-    border: 1px solid #d6dde5;
-    border-radius: 8px;
-    background-color: var(--white);
-    margin-bottom: 12px;
+    display: contents;
   }
   .tache-header {
+    position: sticky;
+    top: calc(213px + var(--tache-index, 0) * 56px);
+    height: 56px;
+    z-index: 20;
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 12px;
     padding: 12px;
+    box-sizing: border-box;
     background-color: var(--beige);
-    border-radius: 8px 8px 0 0;
+    border: 1px solid #d6dde5;
   }
   .tache-toggle {
     display: flex;
@@ -185,8 +298,19 @@
     color: #b91c1c;
     cursor: pointer;
   }
+  .btn-remove .material-icons {
+    font-size: 30px;
+  }
   .tache-content {
     padding: 16px 16px 0;
+    border: 1px solid #d6dde5;
+    border-top: none;
+    border-radius: 0 0 8px 8px;
+    background-color: var(--white);
+    margin-bottom: 12px;
+    scroll-margin-top: calc(
+      213px + (var(--tache-index, 0) + 1) * 56px
+    );
   }
   .tache-section {
     /* margin-top: 16px; */
@@ -232,4 +356,34 @@
       padding: 10px;
     }
   }
+  /* FILES */
+  .tache-files {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+    margin-bottom: 12px;
+  }
+  .tache-files-message {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    padding: 10px;
+    border-radius: 6px;
+    background: var(--beige);
+    color: var(--blue);
+    font-size: 13px;
+  }
+  .tache-files-message .material-icons {
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+  .tache-toggle .rotating-arrow {
+  transform: rotate(0deg);
+}
+
+.tache-toggle .rotating-arrow.expanded {
+  transform: rotate(180deg);
+}
 </style>

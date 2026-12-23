@@ -436,7 +436,7 @@
 <template>
   <div class="map-page">
     <Header
-      h1="HHSG - Parc de logements"
+      h1="HHSG - Parc de logementsxx"
       :role="role"
       :url_role="url_role"
       window='dataviz-carte'

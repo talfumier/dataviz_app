@@ -338,7 +338,7 @@
         <div class="toolbar-actions">
           <button
             class="btn-text"
-            title="Actualiser la liste"
+            tooltip="Actualiser la liste"
             :disabled="loading"
             @click="updateList"
           >
@@ -346,7 +346,7 @@
           </button>
           <button
             class="btn btn-text"
-            title="Réinitialiser les filtres"
+            tooltip="Réinitialiser les filtres"
             @click="resetFilters"
           >
             Réinitialiser
@@ -424,7 +424,7 @@
                       v-if="contact.telephone"
                       class="icon-line"
                       :href="'tel:' + contact.telephone.replace(/\s/g, '')"
-                      title="Appeler la famille"
+                      tooltip="Appeler la famille"
                     >
                       <span class="material-icons">phone</span>
                       {{ contact.telephone }}
@@ -491,7 +491,6 @@
                   v-show="fiche.idStatut === 5"
                   type="button"
                   class="btn btn-primary btn-danger"
-                  title="Supprimer la fiche"
                   @click.stop="deleteFiche(fiche)"
                 >
                 <span class="material-icons">delete_outline</span>
