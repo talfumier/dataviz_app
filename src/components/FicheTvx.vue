@@ -1,5 +1,5 @@
 <script setup>
-  import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
+  import { ref, computed, watch, onMounted, onUnmounted, nextTick,inject } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import Header from '@/components/Header.vue'
   import Tache from './Tache.vue'
@@ -12,6 +12,7 @@
   } from '@/services/tvxService.mjs'
   import {uploadFile} from '../services/fileService.mjs'
   import { openWindow,formatDateInput,normalize } from '@/services/utilityService.mjs'
+  import LoadingDialog from './LoadingDialog.vue'
 
   const route = useRoute()
   const router = useRouter()
@@ -19,8 +20,9 @@
   const loading = ref(false)
   const saving = ref(false)
   const error = ref(null)
-  const role = ref(null)
 
+  const {canAccess } = inject('auth')
+  
   const fiche = ref(null)
   const infosExpanded = ref(false)
   const taches = ref([])
@@ -48,12 +50,12 @@
   const isCreation = computed(() =>
     idFichetvx.value === null
   )
-  const titre = computed(() =>
+  const title = computed(() =>
     isCreation.value
-      ? 'Nouvelle fiche de travaux'
+      ? 'Nouvelle fiche'
       : fiche.value
-        ? `Fiche de travaux ${getNumFiche(fiche.value)}`
-        : 'Fiche de travaux'
+        ? `Fiche ${getNumFiche(fiche.value)}`
+        : 'Fiche'
   )
   const statutsFiche = computed(() =>
     statuts.value.filter(s => s.objet === 'fiche')
@@ -150,6 +152,7 @@
   })
  const canSave = computed(
     () =>
+      canAccess.value &&
       isValid.value &&
       isModified.value &&
       !saving.value &&
@@ -199,6 +202,7 @@
   //Revenir à la version enregistrée (modification) ou aux valeurs par défaut (création)  
   const canUndo = computed(
     () =>
+      canAccess.value &&
       isModified.value &&
       !saving.value &&
       !loading.value &&
@@ -218,16 +222,20 @@
     taches.value = state.taches
     tachesDeleted.value = state.tachesDeleted
   }
+  let requestId=0
   //Initialisation
+  let initializedPath = null
   async function init() {
+    if (!canAccess.value) return
+    const currentRequest = ++requestId
+    const path = route.fullPath
+    initializedPath = null
     fiche.value = null
     taches.value = []
     tachesDeleted.value = []
     initialState.value = null
     loading.value = true
     error.value = null
-    initialState.value = null
-    getCurrentState() 
     try {
       const [result, refs] = await Promise.all([
         loadFichesTvx({
@@ -236,13 +244,18 @@
         }),
         loadReferentiels()
       ])
+      // Ignorer les réponses obsolètes
+      if (
+        currentRequest !== requestId ||
+        !canAccess.value ||
+        path !== route.fullPath
+      ) return
       if (result.error) {
         throw new Error(result.error)
       }
       if (refs.error) {
         throw new Error(refs.error)
       }
-      role.value = result.role
       logements.value = result.logements
       statuts.value = refs.statuts
       types.value = refs.types
@@ -258,26 +271,39 @@
         fiche.value.date_visite = formatDateInput(fiche.value.date_visite)
         fiche.value.date_debut = formatDateInput(fiche.value.date_debut)
         fiche.value.date_fin = formatDateInput(fiche.value.date_fin)
-        // Récupération et formatage des dates des tâches
+        // Récupération des tâches
         taches.value = (result.taches ?? []).map(tache => ({
           ...tache,
           date_res: formatDateInput(tache.date_res),
           files: newFileSlots(tache),
         }))
       }
-      initialState.value = getCurrentState()  //Initialiser l'état initial'
+      initialState.value = getCurrentState()
       infosExpanded.value = isCreation.value
+      initializedPath = path
     } catch (err) {
-      error.value = err.message
+      if (currentRequest === requestId && canAccess.value) {
+        error.value = err.message
+      }
     } finally {
-      loading.value = false
+      if (currentRequest === requestId) {
+        loading.value = false
+      }
     }
   }
+
   watch(
-    () => route.fullPath,
-    () => {
+    [() => route.fullPath, canAccess],
+    ([path, access]) => {
       window.name = 'dataviz-fiche'
-      init()
+      if (!access) {
+        requestId++
+        loading.value = false
+        return
+      }
+      if (initializedPath !== path) {
+        init()
+      }
     },
     { immediate: true }
   )
@@ -302,9 +328,23 @@
     }
   }
   function addTache() {
+    if (
+      !canAccess.value ||
+      !fiche.value ||
+      isCreation.value ||
+      saving.value ||
+      loading.value ||
+      isProcessingFiles.value
+    ) return
     taches.value.push(newTache())
   }
   async function removeTache(index) {
+    if (
+      !canAccess.value ||
+      saving.value ||
+      loading.value ||
+      isProcessingFiles.value
+    ) return
     const tache = taches.value[index]
     if (!tache) return
     if (!await confirmDialog.value.confirm({
@@ -316,6 +356,7 @@
       confirmLabel: 'Supprimer',
       danger: true,
     })) return
+    if (!canAccess.value || taches.value[index] !== tache) return
     if (tache.idTache != null) {
       tachesDeleted.value.push(tache.idTache)
     }
@@ -385,6 +426,71 @@
     }
     return preparedTaches
   }
+  //Screen resize observer
+  const fichePage = ref(null)
+  const ficheSticky = ref(null)
+  let stickyObserver = null
+  function updateStickyPositions() {
+    const page = fichePage.value
+    const sticky = ficheSticky.value
+    const infos = infosHeader.value
+    if (!page || !sticky) return
+    // HAUTEUR DE L'ENTETE PRINCIPAL
+    const stickyHeight = sticky.getBoundingClientRect().height
+    page.style.setProperty(
+      '--fiche-sticky-height',
+      `${stickyHeight}px`,
+    )
+    // HAUTEUR DES INFORMATIONS GENERALES
+    const infosHeight = infos
+      ? infos.getBoundingClientRect().height
+      : 0
+    let offset = stickyHeight + infosHeight
+    page.style.setProperty(
+      '--infos-sticky-bottom',
+      `${offset}px`,
+    )
+    // CALCUL DES POSITIONS DE CHAQUE TACHE
+    for (const tache of page.querySelectorAll('.tache')) {
+      const header = tache.querySelector('.tache-header')
+      if (!header) continue
+      const height = header.getBoundingClientRect().height
+      tache.style.setProperty(
+        '--tache-sticky-top',
+        `${offset}px`,
+      )
+      offset += height
+      tache.style.setProperty(
+        '--tache-sticky-bottom',
+        `${offset}px`,
+      )
+    }
+  }
+  function observeStickyHeaders() {
+    if (!stickyObserver || !fichePage.value) return
+    stickyObserver.disconnect()
+    const headers = fichePage.value.querySelectorAll(
+      '.sticky, .infos-header, .tache-header'
+    )
+    for (const header of headers) {
+      stickyObserver.observe(header, {
+        box: 'border-box',
+      })
+    }
+    updateStickyPositions()
+  }
+  watch(
+    () => [
+      fiche.value,
+      loading.value,
+      error.value,
+      ...taches.value.map(
+        tache => tache.idTache ?? `new-${tache.clientKey}`
+      ),
+    ],
+    observeStickyHeaders,
+    { flush: 'post' },
+  )
   //Sticky header
   const infosHeader = ref(null)
   const isInfosSticky = ref(false)
@@ -421,6 +527,7 @@
     channel = new BroadcastChannel('dataviz-travaux')
     channel.onmessage = async (event) => {
       if (
+        canAccess.value &&
         event.data?.type === 'fiche-deleted' &&
         !isCreation.value &&
         String(event.data.idFichetvx) === String(idFichetvx.value)
@@ -428,6 +535,8 @@
         await init()
       }
     }
+    stickyObserver = new ResizeObserver(updateStickyPositions)
+    observeStickyHeaders()
     window.addEventListener('scroll', checkInfosSticky, {
       passive: true,
     })
@@ -435,50 +544,79 @@
     checkInfosSticky()
   })
   onUnmounted(() => {
+    requestId++
+
     channel?.close()
     channel = null
+    stickyObserver?.disconnect()
+    stickyObserver = null
     window.removeEventListener('scroll', checkInfosSticky)
     window.removeEventListener('resize', checkInfosSticky)
   })
 </script>
 
 <template>
-  <main class="fiche-page">
+  <main class="fiche-page" ref="fichePage">
     <ConfirmDialog ref="confirmDialog" />
-    <div class="sticky">
+    <LoadingDialog v-if="canAccess && (loading || saving || isProcessingFiles)"
+      :message="
+        saving
+          ? 'Enregistrement en cours...'
+          : isProcessingFiles
+            ? 'Préparation des fichiers...'
+            : 'Chargement de la fiche...'
+      "
+    />
+    <LoadingDialog v-if="canAccess && !loading && error"
+      :message="error"
+      type="error"
+    />
+    <div class="sticky" ref="ficheSticky">
       <Header
         h1="HHSG - Fiche de travaux"
         role="private"
         window='dataviz-fiche'
         @retour-liste="openWindow(router,'dataviz-travaux',{name:'travaux'})"
-      >      
-      </Header>
-      <div class="fiche-title">
-        <h2>{{ titre }}</h2>
-        <p class="message" :class="{ 'hidden': !loading && !error,'error':error}">
-          {{ `${error?error:(!error && loading?'Chargement...':'')}` }}
-        </p>
-        <div v-if="fiche && !error" class="fiche-actions">
-          <button
-            type="button"
-            class="btn btn-primary undo"
-            :disabled="!canUndo"
-            tooltip="Annuler les modifications"
-            @click="undoFiche"
+      >     
+        <template #navigation>
+          <button 
+            class="btn btn-primary "
+            @click="openWindow(router,'dataviz-travaux',{name:'travaux'})"
           >
-            <span class="material-icons">undo</span>
+            <span class="material-icons">arrow_back</span>
+            <span class="btn-label">Retour liste</span>
           </button>
-          <button
-            type="button"
-            class="btn btn-primary btn-positive"
-            :disabled="!canSave"
-            @click="saveFiche"
-          >
-            <span class="material-icons">save</span>
-            {{saving? 'Enregistrement...': isProcessingFiles? 'Préparation...': 'Enregistrer'}}
-          </button>
-        </div>
-      </div>
+        </template> 
+        <template #bottom-lh>
+          <div class="fiche-title">
+            <h2>{{ title }}</h2>
+          </div>
+        </template>
+        <template #bottom-rh>
+          <div v-if="fiche && !error" class="fiche-actions">
+            <button
+              type="button"
+              class="btn btn-primary undo"
+              :disabled="!canUndo"
+              tooltip="Annuler les modifications"
+              @click="undoFiche"
+            >
+              <span class="material-icons">undo</span>
+            </button>
+            <button
+              type="button"
+              class="btn btn-primary btn-positive"
+              :disabled="!canSave"
+              @click="saveFiche"
+            >
+              <span class="material-icons">save</span>
+              <span class="btn-label">
+                {{ saving ? 'Enregistrement...' : isProcessingFiles ? 'Préparation...' : 'Enregistrer' }}
+              </span>
+            </button>
+          </div>
+        </template>
+      </Header>      
     </div>
     <template v-if="fiche && !loading && !error">
       <!-- LOGEMENT RECHERCHE ET SELECTION -->
@@ -608,7 +746,7 @@
             @click="addTache"
           >
             <span class="material-icons">add</span>
-            Ajouter une tâche
+            <span class="btn-label">Ajouter une tâche</span>
           </button>
         </div>
         <div v-show="infosExpanded" 
@@ -720,16 +858,19 @@
     margin: 0 auto;
     color: var(--blue);
     font-size: 14px;
-    padding:0 12px 12px;
+    padding:0 12px;
     --fiche-sticky-height: 157px;
-    --tache-header-height: 56px;
+    --tache-header-height: 44px;
   }
   .fiche-page * {
     box-sizing: border-box;
   } 
+  .sticky :deep(.page-header) {
+    position: static;
+  }
   div.sticky {
     position:sticky;
-    top: 0;
+    top:0;
     z-index: 100;
     background: var(--white);
   }
@@ -748,9 +889,10 @@
   }
   .infos-header {
     position: sticky;
-    top: 157px;
+    top: var(--fiche-sticky-height, 157px);
+    height: auto;
+    min-height: 44px;
     z-index: 21;
-    height: 56px;
     box-sizing: border-box;
     background-color: var(--beige);
     width: 100%;
@@ -780,7 +922,7 @@
     flex-shrink: 0;
   }
   .infos-content {
-    scroll-margin-top: 206px;
+    scroll-margin-top: var(--infos-sticky-bottom, 213px);
     border: 1px solid #d6dde5;
     border-top: none;
     border-radius: 0 0 8px 8px;
@@ -788,7 +930,7 @@
   }
   .infos-anchor {
     height: 0;
-    scroll-margin-top: 15px;
+    scroll-margin-top: var(--fiche-sticky-height, 157px);
     pointer-events: none;
   }
   .fiche-section h2 {
@@ -800,9 +942,10 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-bottom: 16px;
+    /* flex-wrap: wrap; */
+    height:30px;
+    /* gap: 12px;
+    margin-bottom: 16px; */
   }
   .fiche-title h2 {
     margin: 0;
@@ -927,9 +1070,6 @@
     .logement-info {
       grid-template-columns: 1fr;
     }
-    .fiche-page {
-      padding: 10px;
-    }
     .logement-statut,
     .logement-contacts {
       border-left: none;
@@ -966,4 +1106,5 @@
   .taches-header h2 {
     margin: 0;
   }
+   
 </style>

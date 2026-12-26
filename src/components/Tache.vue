@@ -126,7 +126,7 @@
           :class="{ expanded: expanded && !isSticky }"
         ></span>
         <strong>Tâche n° {{ numero }}</strong>
-        <span v-if="type">
+        <span v-if="type" class="label">
           — {{ type.desc }}
         </span>
       </button>
@@ -259,14 +259,15 @@
   }
   .tache-header {
     position: sticky;
-    top: calc(213px + var(--tache-index, 0) * 56px);
-    height: 56px;
+    top: var(--tache-sticky-top, 213px);
+    height: auto;
+    min-height: 44px;
     z-index: 20;
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 12px;
-    padding: 12px;
+    padding: 4px 12px;
     box-sizing: border-box;
     background-color: var(--beige);
     border: 1px solid #d6dde5;
@@ -308,9 +309,7 @@
     border-radius: 0 0 8px 8px;
     background-color: var(--white);
     margin-bottom: 12px;
-    scroll-margin-top: calc(
-      213px + (var(--tache-index, 0) + 1) * 56px
-    );
+    scroll-margin-top: var(--tache-sticky-bottom, 269px);
   }
   .tache-section {
     /* margin-top: 16px; */
@@ -380,10 +379,17 @@
     flex-shrink: 0;
   }
   .tache-toggle .rotating-arrow {
-  transform: rotate(0deg);
-}
-
-.tache-toggle .rotating-arrow.expanded {
-  transform: rotate(180deg);
-}
+    transform: rotate(0deg);
+  }
+  .tache-toggle .rotating-arrow.expanded {
+    transform: rotate(180deg);
+  }
+  @media (max-width: 600px) {
+    .tache-header {
+      position: static;
+    }
+    .tache-content {
+      scroll-margin-top: var(--infos-sticky-bottom, 0px);
+    }
+  }
 </style>

@@ -23,7 +23,7 @@ textarea {
 }
 body {
   margin: 0;
-  padding: 0;
+  padding: 0px;
   background-color:var(--white);
   color:var(--blue);
 }
@@ -104,10 +104,6 @@ select:disabled {
   background: var(--blue);
   color: var(--white);
 }
-.btn-primary.max-w {
-  width: 155px;
-  min-width: 135px;
-}
 .btn-primary:hover:not(:disabled) {
   background: var(--blue);
 }
@@ -149,6 +145,17 @@ button:disabled {
 }
 .btn-danger:hover:not(:disabled) {
   background-color: #991b1b;
+}
+a.btn {
+  text-decoration: none;
+}
+@media (max-width: 660px) {
+  .btn .btn-label, span.label {
+    display: none;
+  }
+  .btn {
+    gap: 0;
+  }
 }
 /* SELECT - INPUT */
 select {
@@ -228,7 +235,6 @@ div.message.hidden,p.message.hidden {
   transition: opacity 0.15s;
   z-index: 1000;
 }
-
 [tooltip]:hover::after,
 [tooltip]:focus-visible::after {
   opacity: 1;

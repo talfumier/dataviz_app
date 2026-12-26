@@ -48,7 +48,6 @@
   <dialog
     ref="dialog"
     class="confirm-dialog"
-    :aria-label="options.title"
     @close="onClose"
     @cancel.prevent="close(false)"
   >

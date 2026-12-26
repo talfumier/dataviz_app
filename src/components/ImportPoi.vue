@@ -1,7 +1,5 @@
 <script setup>
-  import { ref, shallowRef, computed, onMounted } from 'vue'
-  import { checkAuth } from '@/services/authService'
-  import LoginPanel from './LoginPanel.vue'
+  import { ref, shallowRef, computed, onMounted,inject } from 'vue'
   import { geocodePois,loadExistingGeocodes } from '@/services/geocodageService'
   import {
     readExcel,
@@ -12,38 +10,21 @@
   import { publishPois } from '@/services/publicationService'
   import Header from './Header.vue'
 
-  // Authentication through totp code in LoginPanel.vue
-  const authenticated = ref(false)  
-  const role=ref('')    //authenticated session role
-  const checkingAuth = ref(true)
-  const otpError=ref('')
-  const source_ts=ref(null)
+  const {
+    authenticated,
+    role,
+    canAccess,
+    setAuth
+  } = inject('auth')
+  const source_ts=ref(null) //source data timestamp
   
-  async function isAuthValid() {    // Check if authentication is still valid (session is not expired AND role='admin')
-    try {
-      const valid = await checkAuth()  
-      if (!valid.authenticated || valid.role!=='admin') {
-        authenticated.value = false   
-        return false
-      }
-      authenticated.value =true
-      role.value=valid.role
-      return true
-    } catch (error) {
-      console.error('Erreur vérification session :', error)
-      return false
-    }
+  async function isAuthValid() {    // Check if authentication is still valid (session is not expired AND role='admin')    
+    await setAuth()
+    return canAccess.value
   }
-  onMounted(async () => {    
+  onMounted(() => {    
     document.title = 'HHSG - Import des données'
-    window.name='dataviz-import'
-    try {
-      await isAuthValid()
-    } catch {
-      otpError.value = 'Impossible de vérifier la session.'
-    } finally {
-      checkingAuth.value = false
-    }
+    window.name = 'dataviz-import'
   })
   // Data file selection, geocoding, saving to Excel, publication
   const file= ref({300:null,400:null})
@@ -327,17 +308,14 @@
       window='dataviz-import'
       :authenticated="authenticated"
     >      
+      <template #navigation>
+        <RouterLink v-if="authenticated && role==='admin'" to="/map-private" class="btn btn-primary">
+          <span class="material-icons">arrow_back</span>
+          <span class="btn-label">Retour carte</span>
+        </RouterLink>
+      </template>
     </Header>  
-    <LoginPanel v-if="checkingAuth || !authenticated"
-      v-model:checkingAuth="checkingAuth"
-      v-model:authenticated="authenticated"
-      v-model:otpError="otpError"
-      role="admin"     
-      @updtate-role="(val) => {
-        role=val  //session role after successful authentication
-      }"
-    ></LoginPanel>
-    <main v-else class="content">
+    <main class="content">
       <section class="card">
         <div class="section-heading">
           <span class="step-number">1</span>

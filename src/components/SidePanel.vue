@@ -103,7 +103,7 @@
     PANNEAU DES FILTRES
   ========================================= */
   h2 {
-    margin: 0 0 24px;
+    margin: 0 0 12px;
     font-size: 18px;
     font-weight: 700;
   }  

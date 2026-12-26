@@ -57,7 +57,7 @@ export default async (request) => {
       console.error('Erreur nettoyage OTP :', error.message)
     }
     return Response.json(
-      { authenticated: true },
+      { authenticated: true, role },
       {
         headers: {
           'Set-Cookie': nf_sessionCookie(role, request, session),

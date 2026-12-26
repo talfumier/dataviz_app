@@ -1,5 +1,6 @@
 <script setup>
   import {
+    inject,
     ref,
     computed,
     watch,
@@ -7,26 +8,32 @@
     onUnmounted,
     createApp
   } from 'vue'
-  import { useRoute, useRouter } from 'vue-router'
+  import {useRouter } from 'vue-router'
   import L from 'leaflet'
   import 'leaflet/dist/leaflet.css'
   import markerIcon from 'leaflet/dist/images/marker-icon.png'
   import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png'
   import markerShadow from 'leaflet/dist/images/marker-shadow.png'
-  import { checkAuth } from '@/services/authService.mjs'
   import SidePanel from './SidePanel.vue'
   import MarkerPopup from './MarkerPopup.vue'
   import { loadData } from '../services/poiService.mjs'
   import { normalize,openWindow } from '../services/utilityService.mjs'
   import Header from './Header.vue'
-  import LoginPanel from './LoginPanel.vue'
+  import LoadingDialog from './LoadingDialog.vue'
 
-  const url_role = computed(() => useRoute().name.includes('private')?'private':'public')
-    // Authentication through totp code in LoginPanel.vue
-  const authenticated = ref(false)
-  const role=ref('')    //authenticated session role
-  const checkingAuth = ref(true)
-  const otpError=ref('')
+  const {
+  authenticated,
+  role,
+  url_role,
+  checkingAuth,
+  canAccess
+  } = inject('auth')
+  const privateAccess = computed(() =>
+    url_role.value === 'private' &&
+    authenticated.value &&
+    !checkingAuth.value &&
+    ['admin', 'private'].includes(role.value)
+  )
 
   const router=useRouter()
     
@@ -43,7 +50,7 @@
   let map = null
   let markersLayer = null
   const pois=ref([])
-  const maj=ref([])
+  const maj=ref(null)
   const search = ref('')
   const type = ref('')
   const status=ref('')
@@ -94,17 +101,20 @@
     .filter(Boolean)
     return pois.value.filter(poi => {
       // Filtre par mots clés
-      const searchableText = [
+      const searchableText = normalize([
         poi.id,
         poi.id_famille,
         poi.adresse,
         poi.codePostal,
         poi.commune,
       ]
-        .concat(authenticated.value?[poi.nom_famille,poi.tel_famille]:[])
+        .concat(
+          privateAccess.value
+            ? [poi.nom_famille, poi.tel_famille]
+            : []
+        )
         .map(value => String(value ?? ''))
-        .join(' ')
-        .toLowerCase()
+        .join(' '))
       const matchSearch =
         !keys.length || keys.some(key => searchableText.includes(key))
       // Filtre par type
@@ -121,29 +131,10 @@
   })
   watch(filteredPois, () => {
     displayMarkers()
-  })
-  async function setAuth() {    // Set authentication variables
-    try {
-      const valid = await checkAuth()
-      if (!valid.authenticated) {
-        authenticated.value = false
-        return 
-      }
-      if (valid.role!=='admin' && valid.role!=='private'){        
-        authenticated.value = false
-        return
-      }
-      authenticated.value=true
-      role.value=valid.role
-    } catch (error) {
-        console.error('Erreur vérification session :', error)
-    }
-  }
-  onMounted(async() => {      
+  })  
+  onMounted(() => {      
     document.title = 'HHSG - Carte des logements'
     window.name = 'dataviz-carte'
-    await setAuth()  //set initial authentication values
-    checkingAuth.value = false
     // Créer la carte, initialement centrée sur Toulouse
     map = L.map(mapContainer.value).setView(
       [43.6045, 1.444],
@@ -200,11 +191,26 @@
       'fullscreenchange',
       handleFullscreenChange
     )
-    // Charger automatiquement les POI
-    updateMap()    
-    // await checkAdminAuth()
+    watch(
+      [canAccess, url_role],
+      ([access]) => {
+        // Invalider les requêtes précédentes
+        requestId++
+        loading.value = false
+
+        pois.value = []
+        maj.value = null
+        error.value = ''
+
+        if (access) {
+          updateMap()
+        }
+      },
+      { immediate: true }
+    )
   })
   onUnmounted(() => {
+    requestId++
     if (map) {
       map.remove()
       map = null
@@ -215,18 +221,37 @@
       handleFullscreenChange
     )
   })
+  let requestId = 0
   async function updateMap() {
-    if (loading.value) return
+    if (!canAccess.value || loading.value) return
+    const currentRequest = ++requestId
+    const requestedRole = url_role.value
     loading.value = true
     error.value = ''
-    const result=await loadData(url_role.value)
-    if(!result.error) {
-      pois.value=result.data
-      maj.value=result.maj
+    try {
+      const result = await loadData(requestedRole)
+      // Ignorer une réponse devenue obsolète
+      if (
+        currentRequest !== requestId ||
+        !canAccess.value ||
+        requestedRole !== url_role.value
+      ) return
+      if (result.error) {
+        error.value = result.error
+      } else {
+        pois.value = result.data
+        maj.value = result.maj
+      }
+    } catch (err) {
+      if (currentRequest === requestId && canAccess.value) {
+        error.value = err.message
+      }
+    } finally {
+      if (currentRequest === requestId) {
+        loading.value = false
+      }
     }
-    else error.value = result.error
-    loading.value = false
-  }  
+  }
   // poi grouping
   function groupPoisByAddress(poisList) {
     const groups = new Map()
@@ -258,7 +283,8 @@
   function createGroupPopup(group, marker) {
     const container = document.createElement('div')
     const popupApp = createApp(MarkerPopup, {
-      group,tvx:authenticated.value && ['private','admin'].includes(url_role.value)
+      group,
+      tvx: privateAccess.value
     })
     popupApp.mount(container)
     marker.once('popupclose', () => {
@@ -389,11 +415,9 @@
     new FullscreenControl().addTo(map)
   }
   function handleFullscreenChange() {
-    if (map) {
-      requestAnimationFrame(() => {
-        map.invalidateSize()
-      })
-    }
+    requestAnimationFrame(() => {
+      map?.invalidateSize()
+    })
   }
   //refresh button
   function addRefreshControl(map) {
@@ -436,26 +460,30 @@
 <template>
   <div class="map-page">
     <Header
-      h1="HHSG - Parc de logementsxx"
-      :role="role"
-      :url_role="url_role"
-      window='dataviz-carte'
-      :maj="maj.date_source"
-      :authenticated="authenticated"
-      :loading="loading"
-      @acces-travaux="openWindow(router,'dataviz-travaux',{name:'travaux'})"
-    >      
-    </Header>   
-    <LoginPanel v-if="url_role==='private' && (checkingAuth || !authenticated)"
-      v-model:checkingAuth="checkingAuth"
-      v-model:authenticated="authenticated"
-      v-model:otpError="otpError"    
-      @update-map="updateMap"
-      @updtate-role="(val) => {  //session role after successful authentication
-        role=val
-      }"
-    ></LoginPanel>
-    <main :class="`map-layout ${url_role==='public' || (url_role==='private' && !checkingAuth && authenticated)?'visible':'hidden'}`">
+      h1="HHSG - Parc de logements"
+    >     
+      <template #source >
+        <p v-if="maj && (url_role==='public' || (url_role==='private' && authenticated))"
+          class="source"
+        >
+          <strong> Source : </strong>données ISIS - {{maj.date_source}}
+        </p>
+      </template> 
+      <template #navigation>
+        <button v-if="authenticated && (role==='admin' || role==='private')"
+          class="btn btn-primary "
+          @click="openWindow(router,'dataviz-travaux',{name:'travaux'})"
+        >
+          <span class="material-icons">arrow_forward</span>
+          <span class="btn-label">Accès travaux</span>
+        </button>
+        <RouterLink v-if="authenticated && role==='admin'" to="/import" class="btn btn-primary">
+          <span class="material-icons ">upload_file</span>
+          <span class="btn-label">Import des données</span>
+        </RouterLink>
+      </template>
+    </Header>  
+      <main class="map-layout ">
       <aside class="side-panel">
         <SidePanel
           v-model:search="search"
@@ -477,12 +505,13 @@
           ref="mapContainer"
           class="leaflet-map"
         ></div>
-        <div v-if="loading" class="map-status">
-          Chargement des POI...
-        </div>
-        <div v-if="error" class="map-error" role="alert">
-          {{ error }}
-        </div>
+        <LoadingDialog v-if="loading"
+          message="Chargement des POI ..."
+        ></LoadingDialog>
+        <LoadingDialog v-if="error"
+          :message="error"
+          type="error"
+        ></LoadingDialog>
       </section>
     </main>
   </div>
@@ -498,8 +527,25 @@
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
-    padding:0 12px 12px;
+    padding:0 10px 10px;
   }
+  p.source {
+    margin: 0;
+    color: #718096;
+    font-weight: 400;
+    /* font-size managed in Header */ 
+    text-align: center;
+    font-style: italic;
+  }
+  span.material-icons {
+    font-size: 25px;
+  }
+  /* .buttons {
+    display:flex;
+    justify-content: end;
+    align-items: center;
+    gap: 15px;
+  }  */
   /* =========================================
     ORGANISATION CARTE + FILTRES + FEEDBACK
   ========================================= */
@@ -510,12 +556,6 @@
     flex: 1;
     min-height: 0;
   }  
-  .map-layout.visible {
-    visibility: visible;
-  }
-  .map-layout.hidden {
-    visibility: hidden;
-  }
   aside {
     position: relative;
   }
@@ -539,31 +579,6 @@
     min-height: 0;
     z-index: 0;
   } 
-  /* =========================================
-    ÉTATS DE CHARGEMENT / ERREURS
-  ========================================= */
-  .map-status,
-  .map-error {
-    position: absolute;
-    top: 16px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 1000;
-    max-width: calc(100% - 32px);
-    padding: 12px 18px;
-    border-radius: 8px;
-    box-shadow: 0 2px 12px #00000020;
-    font-size: 14px;
-    text-align: center;
-  }
-  .map-status {
-    background: white;
-    color: #253547;
-  }
-  .map-error {
-    background: #fff1f0;
-    color: #a61b1b;
-  }
    /* =========================================
    SIDE PANEL
   ========================================= */
@@ -678,9 +693,6 @@
       grid-template-columns: 250px minmax(0, 1fr);
       gap: 14px;
     }
-    .map-page {
-      padding: 16px;
-    }
     .side-panel {
       padding: 18px;
     }
@@ -692,7 +704,6 @@
     .map-page {
       height: auto;
       min-height: 100dvh;
-      padding: 14px;
     }
     .map-layout {
       display: flex;
@@ -729,9 +740,6 @@
     PETITS ÉCRANS
   ========================================= */
   @media (max-width: 420px) {
-    .map-page {
-      padding: 10px;
-    }
     .side-panel {
       padding: 14px;
     }

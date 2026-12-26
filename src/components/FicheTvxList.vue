@@ -5,6 +5,7 @@
   onMounted,
   onUnmounted,
   watch,
+  inject
   } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import StatutBadge from './StatutBadge.vue'
@@ -18,9 +19,11 @@
   import { getStatutStyle } from '../constants/statuts.mjs'
   import { getTypeIcon } from '../constants/types.mjs'
   import Header from './Header.vue'
+  import LoadingDialog from './LoadingDialog.vue'
 
   const route = useRoute()
   const router = useRouter()
+  const { role, canAccess } = inject('auth')
   // Données
   const fiches = ref([])
   const logements = ref([])
@@ -28,8 +31,8 @@
   const types = ref([])
   // État du composant
   const loading = ref(false)
+  const loaded = ref(false)
   const error = ref('')
-  const role = ref(null)
   // Filtres
   const filtreLogement = ref(String(route.query.idLogement ?? ''))
   const filtreStatut = ref('')
@@ -40,9 +43,7 @@
   let channel
   const confirmDialog = ref(null)
   // Droits
-  const canCreate = computed(() =>
-    ['admin', 'private'].includes(role.value),
-  )
+  const canCreate = computed(() => canAccess.value)
   // Référentiels des fiches
   const statutsFiche = computed(() =>
     statuts.value.filter(s => s.objet === 'fiche'),
@@ -52,14 +53,20 @@
     )
   // Chargement des référentiels
   async function init() {
-    const result = await loadReferentiels()
-    if (result.error) {
-      error.value = result.error
-      return
+    if (!canAccess.value) return
+    error.value = ''
+    try {
+      const result = await loadReferentiels()
+      if (!canAccess.value) return
+      if (result.error) {
+        throw new Error(result.error)
+      }
+      statuts.value = result.statuts
+      types.value = result.types
+      await updateList()
+    } catch (err) {
+      error.value = err.message
     }
-    statuts.value = result.statuts
-    types.value = result.types
-    await updateList()
   }
   // Actualisation des fiches
   async function updateList() {
@@ -72,12 +79,11 @@
       }
       fiches.value = result.data
       logements.value = result.logements
-      role.value = result.role
+      loaded.value = true
     } catch (err) {
       error.value = err.message
       fiches.value = []
       logements.value = []
-      role.value = null
     } finally {
       loading.value = false
     }
@@ -166,7 +172,7 @@
   }
   //Suppression d'une fiche
   async function deleteFiche(fiche) {
-    if (deleting.value || fiche.idStatut !== 5) return
+    if (!canAccess.value || deleting.value || fiche.idStatut !== 5) return
     if (!await confirmDialog.value.confirm({
       title: `Supprimer la fiche ${getNumFiche(fiche)}`,
       message:
@@ -176,6 +182,7 @@
       confirmLabel: 'Supprimer la fiche',
       danger: true,
     })) return
+    if (!canAccess.value || deleting.value) return
     deleting.value = true
     error.value = null
     try {
@@ -201,17 +208,33 @@
     ficheOpened.value = !!ficheWindow && !ficheWindow.closed
   }
   // Initialisation
-  onMounted(async () => {
+  watch(
+    canAccess,
+    async (access) => {
+      if (access) {
+        await init()
+      } else {
+        fiches.value = []
+        logements.value = []
+        statuts.value = []
+        types.value = []
+        error.value = ''
+        loaded.value = false
+      }
+    },
+    { immediate: true }
+  )
+  onMounted(() => {
     windowTimer = setInterval(checkFicheWindow, 500)
     window.name = 'dataviz-travaux'
     document.title = 'HHSG - Travaux'
-    await init()
     if (typeof BroadcastChannel !== 'undefined') {
       channel = new BroadcastChannel('dataviz-travaux')
       channel.onmessage = event => {
         if (
+          canAccess.value &&
           ['fiche-updated', 'fiche-deleted'].includes(
-            event.data?.type,
+            event.data?.type
           )
         ) {
           updateList()
@@ -222,63 +245,78 @@
   onUnmounted(() => {
     clearInterval(windowTimer)
     channel?.close()
+    channel = null
   })
 </script>
 <template>
   <main class="travaux-page">
     <ConfirmDialog ref="confirmDialog" />
-    <div class="sticky">
-      <Header 
-        h1="HHSG - Gestion des travaux"
-        role="private"
-        :ficheOpened="ficheOpened"
-        window='dataviz-travaux'
-        @retour-carte="openWindow(router,'dataviz-carte',{name:['admin','private'].includes(role)?'map-private':'map'})"
-        @acces-fiche="openWindow(router,'dataviz-fiche') "
-      >      
-      </Header>
-      <!-- En-tête de la liste -->
-      <div class="list-header">
-        <h2>Liste des fiches</h2>
+    <Header 
+      h1="HHSG - Gestion des travaux"
+      role="private"
+      :ficheOpened="ficheOpened"
+    >    
+      <template #navigation>
+        <button
+          class="btn btn-primary max-w"
+          @click="openWindow(router,'dataviz-carte',{name:['admin','private'].includes(role)?'map-private':'map'})"
+        >
+          <span class="material-icons">arrow_back</span>
+          <span class="btn-label">Retour carte</span>
+        </button>
+        <button 
+          class="btn btn-primary max-w "
+          :disabled="!ficheOpened"
+          @click="openWindow(router,'dataviz-fiche')"
+        >
+          <span class="btn-label">Accès fiche</span>
+          <span class="material-icons">arrow_forward</span>
+        </button>
+      </template> 
+        <!-- En-tête de la liste -->
+      <template #bottom-lh>
+        <h2 >Liste des fiches</h2>
+      </template> 
+      <template #bottom-rh>
         <button
           v-if="canCreate"
-          class="btn btn-primary max-w"
+          class="bottom btn btn-primary"
           @click="openFiche({ name: 'fiche-tvx-new' })"
         >
           <span class="material-icons">note_add</span>
-          Créer une fiche
+          <span class="btn-label">Créer une fiche</span>
         </button>
-      </div>
-      <!-- Compteurs des statuts -->
-      <div class="statut-counters">
-        <button
-          v-for="statut in statutsFiche"
-          :key="statut.idStatut"
-          class="statut-counter"
-          :class="{
-            selected: filtreStatut === String(statut.idStatut)
-          }"
-          :style="{
-            backgroundColor: getStatutStyle(statut.idStatut).bg,
-            color: getStatutStyle(statut.idStatut).color,
-          }"
-          @click="selectStatut(statut.idStatut)"
-        >
-          <div class="counter-value">
-            <span class="material-icons">
-              {{ getStatutStyle(statut.idStatut).icon }}
-            </span>
-              {{ countStatut(statut.idStatut) }}
-            <span
-              v-if="filtreStatut === String(statut.idStatut)"
-              class="material-icons counter-selected"
-            >
-              check
-            </span>
-          </div>
-          {{ statut.desc }}
-        </button>
-      </div>
+      </template> 
+    </Header>      
+    <!-- Compteurs des statuts -->
+    <div class="statut-counters sticky">
+      <button
+        v-for="statut in statutsFiche"
+        :key="statut.idStatut"
+        class="statut-counter"
+        :class="{
+          selected: filtreStatut === String(statut.idStatut)
+        }"
+        :style="{
+          backgroundColor: getStatutStyle(statut.idStatut).bg,
+          color: getStatutStyle(statut.idStatut).color,
+        }"
+        @click="selectStatut(statut.idStatut)"
+      >
+        <div class="counter-value">
+          <span class="material-icons">
+            {{ getStatutStyle(statut.idStatut).icon }}
+          </span>
+            {{ countStatut(statut.idStatut) }}
+          <span
+            v-if="filtreStatut === String(statut.idStatut)"
+            class="material-icons counter-selected"
+          >
+            check
+          </span>
+        </div>
+        {{ statut.desc }}
+      </button>
     </div>
     <section class="page-content">
       <!-- Filtres -->
@@ -353,18 +391,16 @@
           </button>
         </div>
       </div>
-      <div v-if="loading" class="message">
-        Chargement des fiches…
-      </div>
-      <div v-if="error" class="message error">
-        {{ error }}
-      </div>
-      <div
-        v-if="!loading && !error && !filtered.length"
-        class="message"
-      >
-        Aucune fiche trouvée
-      </div>
+      <LoadingDialog v-if="canAccess && loading"
+        message="Chargement des fiches …"
+      />
+      <LoadingDialog v-if="canAccess && !loading && error"
+        :message="error"
+        type="error"
+      />
+      <LoadingDialog v-if="canAccess && loaded && !loading && !error && !filtered.length"
+        message="Aucune fiche trouvée"
+      />
       <!-- Liste des fiches -->
       <div v-if="!loading" class="fiche-list">
         <article
@@ -518,25 +554,18 @@
 
 <style scoped>
   .travaux-page {
-    max-width: 1200px;
-    margin: 0 auto;
+    margin: 0;
     color: var(--blue);
     font-size: 14px;
-    padding:0 12px 12px;
+    padding:0 15px 15px;
   }
   .travaux-page * {
     box-sizing: border-box;
+  }  
+  .travaux-page h2 {
+    font-size: 20px;
+    margin:0;
   }
-   div.sticky {
-    position:sticky;
-    top: 0;
-    z-index: 100;
-    background: var(--white);
-  }
-  .page-content {
-    padding: 0 0 15px;
-  }
-  .list-header,
   .list-toolbar,
   .card-actions,
   .toolbar-actions {
@@ -547,24 +576,19 @@
     flex-wrap: wrap;
     font-size: larger;
   }
-  .list-header,
   .list-toolbar {
     justify-content: space-between;
-    margin-bottom: 15px;
+    padding: 10px 0;
   }
-  .list-header h2 {
-    margin: 0;
-    font-size: 21px;
+  .bottom.btn.btn-primary {
+    background-color:var(--blue);
   }
-  /* Boutons */
-  .buttons {
-    display:flex;
-    justify-content: end;
-    align-items: center;
-    gap: 15px;    
+  .bottom.btn.btn-primary:hover:not(:disabled) {
+    background-color: var(--cyan);
   }
   /* Compteurs des statuts */
   .statut-counters {
+    z-index: 1000;
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 10px;
@@ -646,6 +670,8 @@
     border: 1px solid #ddd;
     border-radius: 8px;
     overflow: hidden;
+    display: flex;
+    flex-direction: column;
   }
   .fiche-header {
     display: flex;
@@ -664,9 +690,9 @@
     font-weight: 600;
   }
   .fiche-content {
-    display:grid;
-    grid-template-rows: 1fr 1fr 30px 40px;
-    height: 250px;
+    display: grid;
+    grid-template-rows: auto 1fr auto auto;
+    flex: 1;
     padding: 5px;
   }
   /* Adresse et contacts */
@@ -744,7 +770,7 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    margin: 15px 0;
+    margin: 10px 0;
     font-size: 12px;
   }
   .progress-track {
@@ -762,21 +788,38 @@
   .progress-value.completed {
     background: #278447;
   }
-  .card-actions {    
-    justify-content: right;
+ .card-actions {
+    justify-content: flex-end;
+    flex-wrap: nowrap;
   }
   .card-actions .btn-danger {
-    position:absolute;
-    left:0;
-  }
-  .card-actions .btn-outline {
-    /* position:absolute; */
-    right:0;
-    
+    margin-right: auto;
   }
   .secondary-text {
     color: #777;
     font-size: 12px;
+  }
+   @media (min-width: 600px) {
+    div.sticky {
+      position:sticky;
+      top:112px;
+      z-index: 1000;
+      background-color: var(--white);
+    }
+  }
+  @media (min-width: 661px) {
+    div.sticky {
+      top:130px;
+    }
+  }
+   @media (min-width: 1200px) {
+    .travaux-page {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    div.sticky {
+      top:136px;
+    }
   }
    /* Smartphone */
   @media (max-width: 850px) {
