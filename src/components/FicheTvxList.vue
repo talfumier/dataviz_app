@@ -19,7 +19,7 @@
   import { getStatutStyle } from '../constants/statuts.mjs'
   import { getTypeIcon } from '../constants/types.mjs'
   import Header from './Header.vue'
-  import LoadingDialog from './LoadingDialog.vue'
+  import LoadingErrorDialog from './LoadingErrorDialog.vue'
 
   const route = useRoute()
   const router = useRouter()
@@ -391,14 +391,14 @@
           </button>
         </div>
       </div>
-      <LoadingDialog v-if="canAccess && loading"
+      <LoadingErrorDialog v-if="canAccess && loading"
         message="Chargement des fiches …"
       />
-      <LoadingDialog v-if="canAccess && !loading && error"
+      <LoadingErrorDialog v-if="canAccess && !loading && error"
         :message="error"
         type="error"
       />
-      <LoadingDialog v-if="canAccess && loaded && !loading && !error && !filtered.length"
+      <LoadingErrorDialog v-if="canAccess && loaded && !loading && !error && !filtered.length"
         message="Aucune fiche trouvée"
       />
       <!-- Liste des fiches -->
@@ -802,14 +802,14 @@
    @media (min-width: 600px) {
     div.sticky {
       position:sticky;
-      top:112px;
+      top:108px;
       z-index: 1000;
       background-color: var(--white);
     }
   }
   @media (min-width: 661px) {
     div.sticky {
-      top:130px;
+      top:126px;
     }
   }
    @media (min-width: 1200px) {
@@ -818,7 +818,7 @@
       margin: 0 auto;
     }
     div.sticky {
-      top:136px;
+      top:132px;
     }
   }
    /* Smartphone */

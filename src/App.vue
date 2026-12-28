@@ -3,7 +3,7 @@
   import { RouterView, useRoute } from 'vue-router'
   import { checkAuth } from './services/authService.mjs'
   import LoginPanel from './components/LoginPanel.vue'
-  import LoadingDialog from './components/LoadingDialog.vue'
+  import LoadingErrorDialog from './components/LoadingErrorDialog.vue'
 
   const route = useRoute()
   // Niveau d'accès demandé par la route
@@ -75,7 +75,7 @@
 </script>
 
 <template>
-  <LoadingDialog
+  <LoadingErrorDialog
     v-if="url_role !== 'public' && checkingAuth"
     message="Vérification de la session ..."
   />

@@ -12,7 +12,8 @@
   } from '@/services/tvxService.mjs'
   import {uploadFile} from '../services/fileService.mjs'
   import { openWindow,formatDateInput,normalize } from '@/services/utilityService.mjs'
-  import LoadingDialog from './LoadingDialog.vue'
+  import LoadingErrorDialog from './LoadingErrorDialog.vue'
+  import FileSlot from './FileSlot.vue'
 
   const route = useRoute()
   const router = useRouter()
@@ -35,6 +36,10 @@
     pb2: 'idFichier_pb2',
     res1: 'idFichier_res1',
     res2: 'idFichier_res2',
+  }
+  const FICHE_FILE_FIELDS = {
+    f1: 'idFichier1',
+    f2: 'idFichier2',
   }
   const processingFiles = ref(0)
   const isProcessingFiles = computed(
@@ -122,7 +127,10 @@
       responsable: '',
       date_visite: null,
       date_debut: null,
-      date_fin: null
+      date_fin: null,
+      idFichier1: null,
+      idFichier2: null,
+      files: newFicheFileSlots(),
     }
   }
   //Etat initial
@@ -164,11 +172,13 @@
     if (!canSave.value) return
     saving.value = true
     try {
-      // PREPARATION DES TACHES ET UPLOAD DES FICHIERS
+      // PREPARATION DE LA FICHE ET UPLOAD DE SES FICHIERS
+      const preparedFiche = await prepareFiche()
+      // PREPARATION DES TACHES ET UPLOAD DE LEURS FICHIERS
       const preparedTaches = await prepareTaches()
       // ENREGISTREMENT DE LA FICHE
       const result = await saveFicheTvx(
-        fiche.value,
+        preparedFiche,
         preparedTaches,
         tachesDeleted.value,
       )
@@ -271,6 +281,8 @@
         fiche.value.date_visite = formatDateInput(fiche.value.date_visite)
         fiche.value.date_debut = formatDateInput(fiche.value.date_debut)
         fiche.value.date_fin = formatDateInput(fiche.value.date_fin)
+        // Initialisation des fichiers de la fiche
+        fiche.value.files = newFicheFileSlots(fiche.value)
         // Récupération des tâches
         taches.value = (result.taches ?? []).map(tache => ({
           ...tache,
@@ -378,6 +390,12 @@
       res2: newFileSlot(tache?.fichier_res2 ?? null),
     }
   }
+  function newFicheFileSlots(fiche = null) {
+    return {
+      f1: newFileSlot(fiche?.fichier1 ?? null),
+      f2: newFileSlot(fiche?.fichier2 ?? null),
+    }
+  }
   function onFileProcessing(processing) {
     if (processing) {
       processingFiles.value++
@@ -388,6 +406,40 @@
       )
     }
   }  
+  // PREPARATION DE LA FICHE
+  async function prepareFiche() {
+    const {
+      files,
+      fichier1,
+      fichier2,
+      ...preparedFiche
+    } = fiche.value
+
+    for (const [slot, field] of Object.entries(FICHE_FILE_FIELDS)) {
+      const fileSlot = files[slot]
+
+      if (fileSlot.pendingFile) {
+        const result = await uploadFile(
+          fileSlot.pendingFile,
+          { idFichetvx: fiche.value.idFichetvx },
+        )
+
+        if (result.error) {
+          throw new Error(result.error)
+        }
+
+        preparedFiche[field] = result.data.idFichier
+
+      } else if (fileSlot.removed) {
+        preparedFiche[field] = null
+
+      } else {
+        preparedFiche[field] = fiche.value[field] ?? null
+      }
+    }
+
+    return preparedFiche
+  }
   // PREPARATION DES TACHES
   async function prepareTaches() {
     const preparedTaches = []
@@ -408,7 +460,7 @@
           // UPLOAD D'UN NOUVEAU FICHIER
           const result = await uploadFile(
             fileSlot.pendingFile,
-            tache.idTache,
+            { idTache: tache.idTache }
           )
           if (result.error) {
             throw new Error(result.error)
@@ -558,7 +610,7 @@
 <template>
   <main class="fiche-page" ref="fichePage">
     <ConfirmDialog ref="confirmDialog" />
-    <LoadingDialog v-if="canAccess && (loading || saving || isProcessingFiles)"
+    <LoadingErrorDialog v-if="canAccess && (loading || saving || isProcessingFiles)"
       :message="
         saving
           ? 'Enregistrement en cours...'
@@ -567,7 +619,7 @@
             : 'Chargement de la fiche...'
       "
     />
-    <LoadingDialog v-if="canAccess && !loading && error"
+    <LoadingErrorDialog v-if="canAccess && !loading && error"
       :message="error"
       type="error"
     />
@@ -821,6 +873,32 @@
               type="date"
             />
           </div>
+          <div v-if="!isCreation" class="fiche-files">
+            <FileSlot
+              v-model="fiche.files.f1"
+              :id-fichetvx="fiche.idFichetvx"
+              :disabled="
+                saving ||
+                !canAccess ||
+                (fiche.idFichier1 != null && !fiche.files.f1.fichier)
+              "
+              @processing="onFileProcessing"
+            />
+            <FileSlot
+              v-model="fiche.files.f2"
+              :id-fichetvx="fiche.idFichetvx"
+              :disabled="
+                saving ||
+                !canAccess ||
+                (fiche.idFichier2 != null && !fiche.files.f2.fichier)
+              "
+              @processing="onFileProcessing"
+            />
+          </div>          
+          <div v-else class="fiche-files message">
+            <span class="material-icons">info_outline</span>
+            Enregistrez la fiche avant d'ajouter des fichiers.
+          </div>
         </div>
       </section>
       <!-- TACHES -->
@@ -831,9 +909,10 @@
         <p v-if="!taches.length">
           Aucune tâche enregistrée
         </p>
-        <p v-if="isCreation">
-          <strong>Enregistrez la fiche avant de pouvoir ajouter des tâches.</strong>
-        </p>
+        <div v-if="isCreation" class="fiche-section message">
+            <span class="material-icons">info_outline</span>
+            Enregistrez la fiche avant de pouvoir ajouter des tâches.
+          </div>
         <Tache
           v-for="(tache, index) in taches"
           :key="tache.idTache !== null
@@ -1105,6 +1184,25 @@
   }
   .taches-header h2 {
     margin: 0;
+  }
+  .fiche-files {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .fiche-section.message,.fiche-files.message {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    padding: 10px;
+    border-radius: 6px;
+    background: var(--beige);
+    color: var(--blue);
+    font-size: 13px;
   }
    
 </style>

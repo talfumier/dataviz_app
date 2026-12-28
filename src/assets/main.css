@@ -205,7 +205,7 @@ div.message, p.message {
   text-align: center;
   padding: 20px;
 }
-div.message.error,p.message.error {
+div.message.error,p.message.error, .error {
   color:#c10015;
 }
 div.message.hidden,p.message.hidden {

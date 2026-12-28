@@ -3,17 +3,38 @@ import { sql } from '../lib/nf_database.mjs'
 import { cloudinary, cloudinaryFolder } from '../lib/nf_cloudinary.mjs'
 import { nf_isAuthenticated, nf_isSameOrigin } from '../lib/nf_utilities.mjs'
 
-const MAX_SIZE = 2 * 1024 * 1024
-
 const ALLOWED_TYPES = {
   'image/jpeg': {
+    maxSize: 2 * 1024 * 1024,
     resource_type: 'image',
     allowed_formats: ['jpg', 'jpeg'],
   },
   'image/webp': {
+    maxSize: 2 * 1024 * 1024,
     resource_type: 'image',
     allowed_formats: ['webp'],
   },
+  'application/pdf': {
+    maxSize: 4 * 1024 * 1024,
+    resource_type: 'image',
+    allowed_formats: ['pdf'],
+  },
+}
+function isValidFileContent(buffer, mimeType) {
+  switch (mimeType) {
+    case 'image/jpeg':
+      return buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff
+    case 'image/webp':
+      return (
+        buffer.length >= 12 &&
+        buffer.toString('ascii', 0, 4) === 'RIFF' &&
+        buffer.toString('ascii', 8, 12) === 'WEBP'
+      )
+    case 'application/pdf':
+      return buffer.length >= 5 && buffer.toString('ascii', 0, 5) === '%PDF-'
+    default:
+      return false
+  }
 }
 // UPLOAD CLOUDINARY
 function uploadFile(buffer, publicId, options) {
@@ -35,6 +56,9 @@ function uploadFile(buffer, publicId, options) {
     stream.end(buffer)
   })
 }
+function validId(id) {
+  return Number.isInteger(id) && id > 0 && id <= 2147483647
+}
 export default async (request) => {
   if (request.method !== 'POST') {
     return new Response('Méthode non autorisée', {
@@ -55,13 +79,25 @@ export default async (request) => {
         status: 403,
       })
     }
-    // RECUPERATION DE L'IDENTIFIANT TACHE ET DU FICHIER
+    // RECUPERATION DES IDENTIFIANTS ET DU FICHIER
     const formData = await request.formData()
-    const idTache = Number(formData.get('idTache'))
+    const idTache = formData.has('idTache') ? Number(formData.get('idTache')) : null
+    const idFichetvx = formData.has('idFichetvx') ? Number(formData.get('idFichetvx')) : null
     const file = formData.get('file')
-    // VALIDATION DE L'IDENTIFIANT TACHE
-    if (!Number.isInteger(idTache) || idTache <= 0 || idTache > 2147483647) {
+    // VALIDATION DES IDENTIFIANTS
+    // Un seul identifiant doit être renseigné
+    if ((idTache === null) === (idFichetvx === null)) {
+      return new Response('Un identifiant de fiche ou de tâche doit être renseigné', {
+        status: 400,
+      })
+    }
+    if (idTache !== null && !validId(idTache)) {
       return new Response('Identifiant tâche non valide', {
+        status: 400,
+      })
+    }
+    if (idFichetvx !== null && !validId(idFichetvx)) {
+      return new Response('Identifiant fiche non valide', {
         status: 400,
       })
     }
@@ -73,29 +109,50 @@ export default async (request) => {
     }
     const fileType = Object.hasOwn(ALLOWED_TYPES, file.type) ? ALLOWED_TYPES[file.type] : null
     if (!fileType) {
-      return new Response('Type de fichier non autorisé', { status: 415 })
+      return new Response('Type de fichier non autorisé', {
+        status: 415,
+      })
     }
-    if (file.size > MAX_SIZE) {
-      return new Response('Fichier trop volumineux', {
+    const { maxSize, ...uploadOptions } = fileType
+    if (file.size > maxSize) {
+      return new Response(`Fichier trop volumineux (${maxSize / 1024 / 1024} Mio maximum)`, {
         status: 413,
       })
     }
-    // VERIFICATION DE L'EXISTENCE DE LA TACHE
-    const [tache] = await sql`
-      SELECT "idTache"
-      FROM public.ttache
-      WHERE "idTache" = ${idTache}
-    `
-    if (!tache) {
-      return new Response('Tâche introuvable', {
-        status: 404,
-      })
+    // VERIFICATION DE L'EXISTENCE DE LA FICHE OU DE LA TACHE
+    if (idTache !== null) {
+      const [tache] = await sql`
+        SELECT "idTache"
+        FROM public.ttache
+        WHERE "idTache" = ${idTache}
+      `
+      if (!tache) {
+        return new Response('Tâche introuvable', {
+          status: 404,
+        })
+      }
+    } else {
+      const [fiche] = await sql`
+        SELECT "idFichetvx"
+        FROM public.tfichetvx
+        WHERE "idFichetvx" = ${idFichetvx}
+      `
+      if (!fiche) {
+        return new Response('Fiche introuvable', {
+          status: 404,
+        })
+      }
     }
     // PREPARATION DU FICHIER
     const buffer = Buffer.from(await file.arrayBuffer())
+    if (!isValidFileContent(buffer, file.type)) {
+      return new Response('Contenu du fichier non valide', {
+        status: 415,
+      })
+    }
     const publicId = `${cloudinaryFolder}/${randomUUID()}`
     // ENVOI VERS CLOUDINARY
-    uploaded = await uploadFile(buffer, publicId, fileType)
+    uploaded = await uploadFile(buffer, publicId, uploadOptions)
     // GENERATION DE L'URL SIGNEE
     const signedUrl = cloudinary.url(uploaded.public_id, {
       resource_type: uploaded.resource_type,

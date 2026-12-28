@@ -19,7 +19,7 @@
   import { loadData } from '../services/poiService.mjs'
   import { normalize,openWindow } from '../services/utilityService.mjs'
   import Header from './Header.vue'
-  import LoadingDialog from './LoadingDialog.vue'
+  import LoadingErrorDialog from './LoadingErrorDialog.vue'
 
   const {
   authenticated,
@@ -505,13 +505,13 @@
           ref="mapContainer"
           class="leaflet-map"
         ></div>
-        <LoadingDialog v-if="loading"
+        <LoadingErrorDialog v-if="loading"
           message="Chargement des POI ..."
-        ></LoadingDialog>
-        <LoadingDialog v-if="error"
+        ></LoadingErrorDialog>
+        <LoadingErrorDialog v-if="error"
           :message="error"
           type="error"
-        ></LoadingDialog>
+        ></LoadingErrorDialog>
       </section>
     </main>
   </div>

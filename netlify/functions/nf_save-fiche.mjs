@@ -2,6 +2,7 @@ import { sql } from '../lib/nf_database.mjs'
 import { nf_isAuthenticated, nf_isSameOrigin } from '../lib/nf_utilities.mjs'
 
 const FILE_FIELDS = ['idFichier_pb1', 'idFichier_pb2', 'idFichier_res1', 'idFichier_res2']
+const FICHE_FILE_FIELDS = ['idFichier1', 'idFichier2']
 
 function validId(value) {
   return Number.isInteger(value) && value > 0 && value <= 2147483647
@@ -33,6 +34,21 @@ export default async (request) => {
     }
     if (!Array.isArray(taches) || !Array.isArray(tachesDeleted)) {
       return new Response('Liste des tâches non valide', { status: 400 })
+    }
+    // VALIDATION DES FICHIERS DE LA FICHE
+    for (const field of FICHE_FILE_FIELDS) {
+      if (fiche.idFichetvx != null && !Object.hasOwn(fiche, field)) {
+        return new Response('Référence fichier de la fiche manquante', { status: 400 })
+      }
+      const idFichier = fiche[field] ?? null
+      if (idFichier !== null && !validId(idFichier)) {
+        return new Response('Identifiant fichier de la fiche non valide', { status: 400 })
+      }
+      if (fiche.idFichetvx == null && idFichier !== null) {
+        return new Response('La fiche doit être enregistrée avant l’ajout de fichiers', {
+          status: 400,
+        })
+      }
     }
     // CREATION DE LA FICHE
     if (fiche.idFichetvx == null) {
@@ -157,7 +173,7 @@ export default async (request) => {
             AND "idLogement" = ${fiche.idLogement}
         ) THEN 1 ELSE 0 END
       `,
-      // Mise à jour de la fiche si changement dans son contenu > IS DISTINCT FROM
+      // Mise à jour de la fiche si changement dans son contenu
       sql`
         UPDATE public.tfichetvx
         SET
@@ -168,6 +184,8 @@ export default async (request) => {
           date_visite = ${fiche.date_visite || null}::date,
           date_debut = ${fiche.date_debut || null}::date,
           date_fin = ${fiche.date_fin || null}::date,
+          "idFichier1" = ${fiche.idFichier1 ?? null},
+          "idFichier2" = ${fiche.idFichier2 ?? null},
           date_modif = DEFAULT
         WHERE "idFichetvx" = ${idFichetvx}
         AND (
@@ -177,7 +195,9 @@ export default async (request) => {
           responsable,
           date_visite,
           date_debut,
-          date_fin
+          date_fin,
+          "idFichier1",
+          "idFichier2"
         ) IS DISTINCT FROM (
           ${fiche.idType}::integer,
           ${fiche.idStatut}::integer,
@@ -185,7 +205,9 @@ export default async (request) => {
           ${fiche.responsable || null}::varchar,
           ${fiche.date_visite || null}::date,
           ${fiche.date_debut || null}::date,
-          ${fiche.date_fin || null}::date
+          ${fiche.date_fin || null}::date,
+          ${fiche.idFichier1 ?? null}::integer,
+          ${fiche.idFichier2 ?? null}::integer
         )
       `,
     ]

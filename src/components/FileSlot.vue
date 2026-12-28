@@ -13,11 +13,16 @@
       type: Number,
       default: null,
     },
+    idFichetvx: {
+    type: Number,
+    default: null,
+  },
     disabled: {
       type: Boolean,
       default: false,
     },
   })
+
   const model = defineModel({
     type: Object,
     required: true,
@@ -44,9 +49,14 @@
   let disposed = false
   // AUTORISATION DE MODIFICATION
   const canEdit = computed(() => {
-    return (
+    const validTache =
       Number.isInteger(props.idTache) &&
-      props.idTache > 0 &&
+      props.idTache > 0
+    const validFiche =
+      Number.isInteger(props.idFichetvx) &&
+      props.idFichetvx > 0
+    return (
+      (validTache || validFiche) &&
       !props.disabled &&
       !processing.value
     )
@@ -68,6 +78,25 @@
       ''
     )
   })
+  const isPdf = computed(() => {
+    if (model.value.removed) return false
+    if (model.value.pendingFile) {
+      return model.value.pendingFile.type === 'application/pdf'
+    }
+    return model.value.fichier?.mime_type === 'application/pdf'
+  })
+  const fileSize = computed(() =>
+    model.value.pendingFile?.size ??
+    model.value.fichier?.poids ??
+    0
+  )
+  function formatFileSize(size) {
+    if (size >= 1024 * 1024) {
+      return `${(size / (1024 * 1024)).toFixed(1)} Mio`
+    }
+
+    return `${Math.ceil(size / 1024)} Kio`
+  }
   // GESTION DE L'URL LOCALE
   function releaseLocalUrl() {
     if (localUrl.value) {
@@ -95,31 +124,43 @@
     if (!canEdit.value) return
     cameraInput.value?.click()
   }
+  const MAX_PDF_SIZE = 4 * 1024 * 1024
   // TRAITEMENT DU FICHIER SELECTIONNE
   async function onFileSelected(event) {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file || !canEdit.value) return
-    error.value = null
+    error.value = ''
     processing.value = true
     try {
-      const result = await prepareImage(file)
-      if (disposed) return
-      if (result.error) {
-        error.value = result.error
-        return
+      let preparedFile
+      if (file.type === 'application/pdf') {
+        // TRAITEMENT PDF
+        if (!file.size) {
+          throw new Error('Le fichier PDF est vide.')
+        }
+        if (file.size > MAX_PDF_SIZE) {
+          throw new Error('Le fichier PDF dépasse 4 Mio.')
+        }
+        preparedFile = file
+      } else {
+        // TRAITEMENT IMAGE
+        const result = await prepareImage(file)
+        if (result.error) {
+          throw new Error(result.error)
+        }
+        preparedFile = result.data
       }
+      if (disposed) return
       model.value = {
         ...model.value,
-        pendingFile: result.data,
+        pendingFile: preparedFile,
         removed: false,
       }
     } catch (err) {
       if (!disposed) {
-        error.value =
-          err.message || 'Impossible de traiter le fichier'
+        error.value = err.message
       }
-
     } finally {
       processing.value = false
     }
@@ -146,8 +187,20 @@
   // AGRANDISSEMENT DE LA PHOTO
   function openPreview() {
     if (!previewUrl.value) return
+    if (isPdf.value) {
+      window.open(
+        previewUrl.value,
+        '_blank',
+        'noopener,noreferrer'
+      )
+      return    }
+
     previewDialog.value?.showModal()
   }
+  // function openPreview() {
+  //   if (!previewUrl.value) return
+  //   previewDialog.value?.showModal()
+  // }
   function closePreview() {
     previewDialog.value?.close()
   }
@@ -167,7 +220,7 @@
     <input
       ref="fileInput"
       type="file"
-      accept="image/*,.heic,.heif"
+      accept="image/*,.heic,.heif,application/pdf,.pdf"
       hidden
       :disabled="!canEdit"
       @change="onFileSelected"
@@ -193,6 +246,18 @@
         </span>
         <span>Traitement en cours...</span>
       </div>
+      <!-- PDF -->
+      <div
+        v-else-if="previewUrl && isPdf"
+        class="file-slot-placeholder pdf-preview"
+      >
+        <span class="material-icons pdf-icon">
+          picture_as_pdf
+        </span>
+        <span class="pdf-name">{{ fileName }}</span>
+        <span class="pdf-size">{{ formatFileSize(fileSize) }}</span>
+      </div>
+      <!-- IMAGE -->
       <img
         v-else-if="previewUrl"
         :src="previewUrl"
@@ -201,6 +266,7 @@
         draggable="false"
         @contextmenu.prevent
       />
+      <!-- AUCUN FICHIER -->
       <div
         v-else
         class="file-slot-placeholder"
@@ -225,19 +291,19 @@
         v-if="previewUrl"
         type="button"
         class="btn btn-primary"
-        data-tooltip="Agrandir la photographie"
+        :tooltip="isPdf ? 'Ouvrir le PDF' : 'Agrandir la photographie'"
         :disabled="processing"
         @click="openPreview"
       >
         <span class="material-icons">
-          zoom_in
+          {{ isPdf ? 'open_in_new' : 'zoom_in' }}
         </span>
       </button>
       <!-- SELECTIONNER -->
       <button
         type="button"
         class="btn btn-primary"
-        :data-tooltip="
+        :tooltip="
           previewUrl
             ? 'Remplacer le fichier'
             : 'Choisir un fichier'
@@ -450,5 +516,28 @@
     display: flex;
     align-items: center;
     justify-content: center;
+  }
+  /* PDF */
+  .pdf-preview {
+    width: 100%;
+    min-width: 0;
+    padding: 8px;
+    box-sizing: border-box;
+  }
+  .pdf-preview .material-icons.pdf-icon {
+    font-size: 48px;
+    color: #b71c1c;
+  }
+  .pdf-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--blue);
+    text-align: center;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .pdf-size {
+    font-size: 11px;
+    color: #777;
   }
 </style>

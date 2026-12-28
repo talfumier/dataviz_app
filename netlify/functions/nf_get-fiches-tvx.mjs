@@ -50,7 +50,9 @@ export default async (request) => {
             ELSE '[]'::jsonb
           END AS contacts,
           COALESCE(t.nb_taches, 0) AS nb_taches,
-          COALESCE(t.nb_terminees, 0) AS nb_terminees
+          COALESCE(t.nb_terminees, 0) AS nb_terminees,
+          to_jsonb(f1) AS fichier1,
+          to_jsonb(f2) AS fichier2
         FROM public.tfichetvx f
         INNER JOIN public.tlogement l
           ON l."idLogement" = f."idLogement"
@@ -85,6 +87,12 @@ export default async (request) => {
           FROM public.ttache
           GROUP BY "idFichetvx"
         ) t ON t."idFichetvx" = f."idFichetvx"
+        LEFT JOIN public.tfichier f1
+          ON f1."idFichier" = f."idFichier1"
+          AND ${mode} = 'edit'
+        LEFT JOIN public.tfichier f2
+          ON f2."idFichier" = f."idFichier2"
+          AND ${mode} = 'edit'
         WHERE (
           ${mode} = 'list'
           OR f."idFichetvx" = ${mode === 'edit' ? idFichetvx : null}::integer

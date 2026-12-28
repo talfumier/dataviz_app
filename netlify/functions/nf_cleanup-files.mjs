@@ -22,6 +22,7 @@ export default async () => {
     console.log('Dossier Cloudinary :', cloudinaryFolder)
     const prefix = `${cloudinaryFolder}/`
     const cutoff = Date.now() - MIN_AGE
+    const cutoffDate = new Date(cutoff).toISOString()
     // RECHERCHE DES FICHIERS ORPHELINS DANS POSTGRESQL
     const orphanFiles = await sql`
       SELECT
@@ -29,7 +30,7 @@ export default async () => {
         f.public_id,
         f.resource_type
       FROM public.tfichier f
-      WHERE f.date_creation < CURRENT_TIMESTAMP - INTERVAL '24 hours'
+      WHERE f.date_creation < ${cutoffDate}::timestamptz
         AND NOT EXISTS (
           SELECT 1
           FROM public.ttache t
@@ -40,6 +41,14 @@ export default async () => {
             t."idFichier_res2"
           )
         )
+        AND NOT EXISTS (
+          SELECT 1
+          FROM public.tfichetvx ft
+          WHERE f."idFichier" IN (
+            ft."idFichier1",
+            ft."idFichier2"
+          )
+        )
     `
     console.log('Fichiers PostgreSQL orphelins :', orphanFiles.length)
     let deletedDatabase = 0
@@ -47,7 +56,7 @@ export default async () => {
     if (!DRY_RUN) {
       const deleted = await sql`
         DELETE FROM public.tfichier f
-        WHERE f.date_creation < CURRENT_TIMESTAMP - INTERVAL '24 hours'
+        WHERE f.date_creation < ${cutoffDate}::timestamptz
           AND NOT EXISTS (
             SELECT 1
             FROM public.ttache t
@@ -56,6 +65,14 @@ export default async () => {
               t."idFichier_pb2",
               t."idFichier_res1",
               t."idFichier_res2"
+            )
+          )
+          AND NOT EXISTS (
+            SELECT 1
+            FROM public.tfichetvx ft
+            WHERE f."idFichier" IN (
+              ft."idFichier1",
+              ft."idFichier2"
             )
           )
         RETURNING f."idFichier"
