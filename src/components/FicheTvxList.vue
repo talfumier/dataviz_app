@@ -15,7 +15,7 @@
   loadReferentiels,
   getNumFiche,deleteFicheTvx
   } from '../services/tvxService.mjs'
-  import { normalize,formatDate,openWindow } from '../services/utilityService.mjs'
+  import { normalize,formatDate,openWindow,isMobileDevice } from '../services/utilityService.mjs'
   import { getStatutStyle } from '../constants/statuts.mjs'
   import { getTypeIcon } from '../constants/types.mjs'
   import Header from './Header.vue'
@@ -225,7 +225,9 @@
     { immediate: true }
   )
   onMounted(() => {
-    windowTimer = setInterval(checkFicheWindow, 500)
+    if (!isMobileDevice()){
+      windowTimer = setInterval(checkFicheWindow, 500)
+    }    
     window.name = 'dataviz-travaux'
     document.title = 'HHSG - Travaux'
     if (typeof BroadcastChannel !== 'undefined') {
@@ -264,7 +266,7 @@
           <span class="material-icons">arrow_back</span>
           <span class="btn-label">Retour carte</span>
         </button>
-        <button 
+        <button v-if="!isMobileDevice()" 
           class="btn btn-primary max-w "
           :disabled="!ficheOpened"
           @click="openWindow(router,'dataviz-fiche')"

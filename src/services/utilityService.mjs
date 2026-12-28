@@ -28,7 +28,18 @@ export function randomInt(min, max) {
   //Separate browser window : name > window name, route={name:..., params:{....}}
   return Math.floor(Math.random() * (max - min + 1)) + min
 }
+export function isMobileDevice() {
+  return window.matchMedia('(pointer: coarse) and (hover: none)').matches
+}
 export function openWindow(router, name, route = null) {
+  // NAVIGATION SUR SMARTPHONE ET TABLETTE
+  if (isMobileDevice()) {
+    if (route) {
+      router.push(route)
+    }
+    return null
+  }
+  // NAVIGATION MULTIFENETRE SUR ORDINATEUR
   const page = window.open('', name)
   if (!page || page.closed) return null
   if (route) {
