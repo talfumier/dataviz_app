@@ -31,6 +31,7 @@
   }
   .loading-dialog {
     display: flex;
+    justify-content: center;
     align-items: center;
     gap: 16px;
     padding: 10px;
@@ -40,6 +41,7 @@
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
     font-weight: 600;
     max-width: 90vw;
+    min-width:150px;
   }
   .loading-dialog.error {
     color:red;

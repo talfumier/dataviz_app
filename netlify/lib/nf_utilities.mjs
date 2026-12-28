@@ -118,6 +118,7 @@ export function nf_isAuthenticated(request) {
   return {
     authenticated: result !== null,
     role: result?.role ?? null,
+    expiresAt: result ? result.exp * 1000 : null,
   }
 }
 export function nf_sessionCookie(role, request, token) {
@@ -133,6 +134,13 @@ export function nf_sessionCookie(role, request, token) {
     }`,
     ...(secure ? ['Secure'] : []),
   ].join('; ')
+}
+export function nf_getSessionExpiration(token) {
+  const [payload] = token.split('.')
+
+  const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'))
+
+  return data.exp * 1000
 }
 export function nf_clearSessionCookie(request) {
   const secure = new URL(request.url).protocol === 'https:'

@@ -12,8 +12,13 @@
   const otpCode = ref('')
   const otpError = defineModel('otpError')
   const role=defineModel('role')
+  const expiresAt = defineModel('expiresAt', {
+    type: Number,
+    default: null,
+  })
 
   const { canAccess } = inject('auth')
+  const emit = defineEmits(['auth-updated'])
 
   async function authenticate() {
     otpError.value = ''
@@ -24,8 +29,11 @@
         otpCode.value
       )
       role.value = res.role
+      expiresAt.value = res.expiresAt
       authenticated.value = true
-      otpCode.value = ''
+      otpCode.value = ''      
+      // NOTIFICATION DES AUTRES FENETRES
+      emit('auth-updated')
       await nextTick()
     } catch (error) {
       authenticated.value = false
