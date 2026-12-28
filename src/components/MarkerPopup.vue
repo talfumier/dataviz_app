@@ -55,18 +55,6 @@
     }).href
     window.open(url, 'dataviz-travaux')
   }
-  // function showTravaux(idLogement) {
-  //   const url = router.resolve({
-  //     name: 'travaux',
-  //     query: { idLogement },
-  //   }).href
-  //   const popup = window.open(
-  //     url,
-  //     'dataviz-travaux',
-  //     'popup=yes,width=1200,height=850',
-  //   )
-  //   popup?.focus()
-  // }
 </script>
 
 <template>
@@ -96,7 +84,9 @@
         </div>
       </div>
       <p v-if="group.appartements.length>1" class="poi-count">
-        {{ `${group.appartements.length} logements` }}
+        {{ `${group.appartements.filter(
+              item => !item.id.startsWith('MIG_')
+            ).length} logements` }}
       </p>
     </div>
     <div class="poi-scroll-list">

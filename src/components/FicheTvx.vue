@@ -59,8 +59,8 @@
     isCreation.value
       ? 'Nouvelle fiche'
       : fiche.value
-        ? `Fiche ${getNumFiche(fiche.value)}`
-        : 'Fiche'
+        ? `${getNumFiche(fiche.value)}`
+        : ''
   )
   const statutsFiche = computed(() =>
     statuts.value.filter(s => s.objet === 'fiche')

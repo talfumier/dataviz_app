@@ -304,7 +304,9 @@
         group.latitude,
         group.longitude,
       ]
-      const count = group.appartements.length
+      const count = group.appartements.filter(
+        item => !item.id.startsWith('MIG_')
+      ).length
       // Icône standard pour un seul POI,
       // icône numérotée pour plusieurs appartements.
       const icon = count === 1
