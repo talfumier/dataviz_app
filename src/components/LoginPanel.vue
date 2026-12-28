@@ -1,45 +1,76 @@
 <script setup>
-  import {ref} from 'vue'
+  import {ref, watch, onMounted,inject, nextTick} from 'vue'
   import { verifyOtp } from '@/services/authService.mjs'
 
   const props=defineProps({
-    role:{type:String,default:'private'}
+    url_role:{type:String,default:'private'}
   })
-    // Authentication through totp code
+  
   const authenticating = ref(false)
   const authenticated = defineModel('authenticated')
   const checkingAuth = defineModel('checkingAuth')
   const otpCode = ref('')
   const otpError = defineModel('otpError')
+  const role=defineModel('role')
+  const expiresAt = defineModel('expiresAt', {
+    type: Number,
+    default: null,
+  })
 
-  const emit = defineEmits('updateMap')
+  const { canAccess } = inject('auth')
+  const emit = defineEmits(['auth-updated'])
 
   async function authenticate() {
     otpError.value = ''
     authenticating.value = true
     try {
-      await verifyOtp(props.role,otpCode.value)
+      const res = await verifyOtp(
+        props.url_role,
+        otpCode.value
+      )
+      role.value = res.role
+      expiresAt.value = res.expiresAt
       authenticated.value = true
-      otpCode.value = ''
+      otpCode.value = ''      
+      // NOTIFICATION DES AUTRES FENETRES
+      emit('auth-updated')
+      await nextTick()
     } catch (error) {
+      authenticated.value = false
+      role.value = ''
       otpError.value = error.message
     } finally {
       authenticating.value = false
-      emit('updateMap')
     }
   }
+  // Modal dialog operation
+  const dialog = ref(null)
+  function updateDialog() {
+    const el = dialog.value
+    if (!el) return
+    if (!checkingAuth.value && !canAccess.value) {
+      if (!el.open) el.showModal()
+    } else {
+      if (el.open) el.close()
+    }
+  }
+  watch([checkingAuth, canAccess], updateDialog, {
+    flush: 'post'
+  })
+  onMounted(updateDialog)
 </script>
 
 <template>
-  <section v-if="checkingAuth || !authenticated" class="content card auth">
-    <div v-if="checkingAuth" class="auth-loading">
-      Vérification de la session...
-    </div>
-    <div v-else-if="!authenticated" class="auth-panel">
-      <h2>Accès {{role==='admin'?'administrateur':'authentifié'}}</h2>
+  <dialog  
+    ref="dialog"
+    class="content card auth"
+    @cancel.prevent
+  >    
+    <div class="auth-panel">
+      <h2>Accès {{url_role==='admin'?'administrateur':'authentifié'}}</h2>      
       <p>
         Saisissez le code à 6 chiffres généré par
-        votre application OTP (validité {{role==='admin'?'30 mn':'3 h'}}).
+        votre application OTP (validité {{url_role==='admin'?'30 mn':'3 h'}}).
       </p>
       <form @submit.prevent="authenticate">
         <div class="form-group">
@@ -58,7 +89,7 @@
             :disabled="authenticating || !/^\d{6}$/.test(otpCode)"
             class="btn btn-primary auth"
           >
-            {{ authenticating ? 'Vérification...' : 'Valider le code' }}
+            {{ authenticating ? 'Vérification ...' : 'Valider le code' }}
           </button>
         </div>
       </form>
@@ -66,22 +97,27 @@
         {{ otpError }}
       </p>
     </div>
-  </section>
+  </dialog>
 </template>
 
 <style scoped>
+  dialog.auth::backdrop {
+    background: rgba(0, 0, 0, 0.4);
+  }
   .form-group {
     max-width: 200px;
   }
   .content {
-    max-width: 950px;
+    /* max-width: 950px; */
     margin: auto;
     display: flex;
     flex-direction: column;
+    z-index: 2000;
     gap: 20px;
   }
   .content.auth {
-    max-width: 450px;
+    /* max-width: 400px; */
+    width:300px;
     margin-top: 20px;
   }
   .card {

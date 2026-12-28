@@ -1,7 +1,5 @@
 <script setup>
-  import { ref, shallowRef, computed, onMounted } from 'vue'
-  import { checkAuth } from '@/services/authService'
-  import LoginPanel from './LoginPanel.vue'
+  import { ref, shallowRef, computed, onMounted,inject } from 'vue'
   import { geocodePois,loadExistingGeocodes } from '@/services/geocodageService'
   import {
     readExcel,
@@ -10,35 +8,23 @@
     getDateSuffix
   } from '@/services/excelService'
   import { publishPois } from '@/services/publicationService'
+  import Header from './Header.vue'
 
-  // Authentication through totp code in LoginPanel.vue
-  const authenticated = ref(false)
-  const checkingAuth = ref(true)
-  const otpError=ref('')
-  const source_ts=ref(null)
+  const {
+    authenticated,
+    role,
+    canAccess,
+    setAuth
+  } = inject('auth')
+  const source_ts=ref(null) //source data timestamp
   
-  async function isAuthValid() {    // Check if authentication is still valid (session is not expired AND role='admin')
-    try {
-      const valid = await checkAuth()  
-      if (!valid.authenticated || valid.role!=='admin') {
-        authenticated.value = false   
-        return false
-      }
-      authenticated.value =true
-      return true
-    } catch (error) {
-      console.error('Erreur vérification session :', error)
-      return false
-    }
+  async function isAuthValid() {    // Check if authentication is still valid (session is not expired AND role='admin')    
+    await setAuth()
+    return canAccess.value
   }
-  onMounted(async () => {
-    try {
-      await isAuthValid()
-    } catch {
-      otpError.value = 'Impossible de vérifier la session.'
-    } finally {
-      checkingAuth.value = false
-    }
+  onMounted(() => {    
+    document.title = 'HHSG - Import des données'
+    window.name = 'dataviz-import'
   })
   // Data file selection, geocoding, saving to Excel, publication
   const file= ref({300:null,400:null})
@@ -315,20 +301,21 @@
 
 <template>
   <div class="import-page">
-    <header class="page-header">
-        <img src="../assets/logo.jpg" alt="logo_HH">
-        <h1>HHSG - Mise à jour des données</h1>
-      <RouterLink to="/map-private" class="back-link">
-        ← Retour à la carte
-      </RouterLink>
-    </header>
-    <LoginPanel v-if="checkingAuth || !authenticated"
-      v-model:checkingAuth="checkingAuth"
-      v-model:authenticated="authenticated"
-      v-model:otpError="otpError"
-      role="admin"
-    ></LoginPanel>
-    <main v-else class="content">
+    <Header
+      h1="HHSG - Mise à jour des données"
+      :role="role"
+      url_role="admin"
+      window='dataviz-import'
+      :authenticated="authenticated"
+    >      
+      <template #navigation>
+        <RouterLink v-if="authenticated && role==='admin'" to="/map-private" class="btn btn-primary">
+          <span class="material-icons">arrow_back</span>
+          <span class="btn-label">Retour carte</span>
+        </RouterLink>
+      </template>
+    </Header>  
+    <main class="content">
       <section class="card">
         <div class="section-heading">
           <span class="step-number">1</span>
@@ -484,11 +471,9 @@
 
 <style scoped>
   .import-page {
-    padding: 24px;
-  }
-  .page-header {
+    padding:0 12px 12px;
     max-width: 950px;
-    margin: 0 auto;
+    margin:0 auto;
   }
   .content {
     max-width: 950px;

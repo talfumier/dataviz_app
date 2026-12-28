@@ -5,6 +5,7 @@ import {
   nf_sessionCookie,
   nf_isSameOrigin,
   nf_cleanupOTP,
+  nf_getSessionExpiration,
 } from '../lib/nf_utilities.mjs'
 export const config = {
   // Utilisé par netlify functions pour limiter le nombre de tentatives de connexion
@@ -16,7 +17,9 @@ export const config = {
     aggregateBy: ['ip', 'domain'],
   },
 }
-// Cette fonction vérifie le code et, après consommation atomique du créneau, génère un cookie de session d'une validité de 30mn.
+// Cette fonction vérifie le code TOTP, assure la consommation atomique
+// du créneau et transmet un cookie de session dont la durée de validité
+// dépend du rôle, ainsi que sa date d'expiration.
 export default async (request) => {
   if (request.method !== 'POST') {
     return new Response('Méthode non autorisée', {
@@ -30,6 +33,11 @@ export default async (request) => {
   }
   try {
     const { code, role } = await request.json()
+    if (!['admin', 'private'].includes(role)) {
+      return new Response('Rôle non valide', {
+        status: 400,
+      })
+    }
     const timeStep = nf_verifyTotp(role, code)
     if (timeStep === null) {
       return new Response('Code TOTP invalide', {
@@ -37,6 +45,7 @@ export default async (request) => {
       })
     }
     const session = nf_createSession(role)
+    const expiresAt = nf_getSessionExpiration(session)
     const store = getStore({
       name: 'dataviz',
       region: 'eu-central-1',
@@ -57,7 +66,7 @@ export default async (request) => {
       console.error('Erreur nettoyage OTP :', error.message)
     }
     return Response.json(
-      { authenticated: true },
+      { authenticated: true, role, expiresAt },
       {
         headers: {
           'Set-Cookie': nf_sessionCookie(role, request, session),

@@ -202,6 +202,7 @@ export default async function handler(request) {
           WHERE TRIM(i."ID") = l."idLogement"
         )
         AND l.statutloc IS DISTINCT FROM 'Sorti du parc'
+        AND LEFT(l."idLogement", 4) <> 'MIG_'
       `,
       // 4. Suppression des anciennes associations
       sql`DELETE FROM public.tlogement_famille`,
