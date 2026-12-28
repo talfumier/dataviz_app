@@ -1,6 +1,6 @@
 <script setup>
   import { ref, computed, watch, onMounted, onUnmounted, nextTick,inject } from 'vue'
-  import { useRoute, useRouter } from 'vue-router'
+  import { useRoute, useRouter,onBeforeRouteLeave,onBeforeRouteUpdate } from 'vue-router'
   import Header from '@/components/Header.vue'
   import Tache from './Tache.vue'
   import ConfirmDialog from './ConfirmDialog.vue'
@@ -193,12 +193,17 @@
       })
       if (isCreation.value) {
         // PASSAGE DU MODE CREATION AU MODE MODIFICATION
-        await router.replace({
-          name: 'fiche-tvx',
-          params: {
-            idFichetvx: result.idFichetvx,
-          },
-        })
+        allowSavedNavigation = true
+        try {
+          await router.replace({
+            name: 'fiche-tvx',
+            params: {
+              idFichetvx: result.idFichetvx,
+            },
+          })
+        } finally {
+          allowSavedNavigation = false
+        }
       } else {
         // RECHARGEMENT DE LA FICHE ET DE SES TACHES
         await init()
@@ -575,6 +580,61 @@
     await nextTick()
     checkInfosSticky()
   }
+  let allowSavedNavigation = false
+  async function confirmNavigation() {
+    if (allowSavedNavigation) return true
+    // Interdire la navigation pendant un traitement
+    if (saving.value || isProcessingFiles.value) {
+      return false
+    }
+    // Aucune modification en cours
+    if (!isModified.value) {
+      return true
+    }
+    // Confirmation de l'abandon des modifications
+    return await confirmDialog.value.confirm({
+      title: 'Modifications non enregistrées',
+      message: 'Des modifications n’ont pas été enregistrées.\n' +
+        'Voulez-vous quitter cette fiche sans les enregistrer ?',
+      icon: 'warning',
+      confirmLabel: 'Quitter',
+      cancelLabel: 'Rester',
+      danger: true,
+    })
+  }
+  // Navigation vers une autre page
+  onBeforeRouteLeave(() => {
+    return confirmNavigation()
+  })
+  // Navigation vers une autre fiche
+  onBeforeRouteUpdate((to, from) => {
+    if (to.fullPath === from.fullPath) {
+      return true
+    }
+    return confirmNavigation()
+  })
+  function onBeforeUnload(event) {
+    if (
+      !isModified.value &&
+      !saving.value &&
+      !isProcessingFiles.value
+    ) {
+      return
+    }
+    event.preventDefault()
+    event.returnValue = ''
+  }
+  watch(
+    [isModified, saving, isProcessingFiles],
+    ([modified, isSaving, isProcessing]) => {
+      if (modified || isSaving || isProcessing) {
+        window.addEventListener('beforeunload', onBeforeUnload)
+      } else {
+        window.removeEventListener('beforeunload', onBeforeUnload)
+      }
+    },
+    { immediate: true }
+  )
   onMounted(() => {
     channel = new BroadcastChannel('dataviz-travaux')
     channel.onmessage = async (event) => {
@@ -604,6 +664,7 @@
     stickyObserver = null
     window.removeEventListener('scroll', checkInfosSticky)
     window.removeEventListener('resize', checkInfosSticky)
+    window.removeEventListener('beforeunload', onBeforeUnload)
   })
 </script>
 

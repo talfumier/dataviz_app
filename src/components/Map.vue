@@ -495,8 +495,12 @@
           :types
           :owners
           :statuses
-          :n="filteredPois.length"
-          :N="pois.length"
+          :n="filteredPois.filter(
+            item => !item.id.startsWith('MIG_')
+          ).length"
+          :N="pois.filter(
+            item => !item.id.startsWith('MIG_')
+          ).length"
           :role="url_role"
           :loading
         >
