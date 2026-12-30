@@ -160,7 +160,7 @@
   .poi-group-popup {
     min-width: 220px;
     max-width: 320px;
-    font-size: 13px;
+    font-size: 1.3rem;
     color: #333;
   }
   .poi-title-container {
@@ -273,7 +273,7 @@
   cursor: pointer;
 }
 .travaux-btn .material-icons {
-  font-size: 28px;
+  font-size: 2.8rem;
 }
 .travaux-btn:hover {
   background-color: var(--beige);
@@ -289,7 +289,7 @@
   border-radius: 10px;
   background-color: var(--orange);
   color: var(--white);
-  font-size: 10px;
+  font-size: 1rem;
   font-weight: 600;
   display: flex;
   align-items: center;

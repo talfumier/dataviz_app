@@ -544,7 +544,7 @@
     font-style: italic;
   }
   span.material-icons {
-    font-size: 25px;
+    font-size: 2.5rem;
   }
   /* .buttons {
     display:flex;
@@ -610,7 +610,7 @@
     border-radius: 50%;
     box-shadow: 0 2px 8px #00000040;
     font-weight: 700;
-    font-size: 15px;
+    font-size: 1.5rem;
     box-sizing: border-box;
   }
   :deep(.poi-count-icon span) {
@@ -645,7 +645,7 @@
   }
 
   :deep(.map-refresh-btn .material-icons) {
-    font-size: 22px;
+    font-size: 2.2rem;
   }
 
   :deep(.map-refresh-btn:disabled) {
@@ -679,7 +679,7 @@
     color: #333;
     border: 2px solid rgba(0, 0, 0, 0.2);
     border-radius: 4px;
-    font-size: 24px;
+    font-size: 2.4rem;
     font-weight: 400;
     cursor: pointer;
   }

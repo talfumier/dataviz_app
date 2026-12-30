@@ -1033,7 +1033,7 @@
     max-width: 800px;
     margin: 0 auto;
     color: var(--blue);
-    font-size: 14px;
+    font-size: 1.4rem;;
     padding:0 12px;
     --fiche-sticky-height: 157px;
     --tache-header-height: 44px;
@@ -1111,7 +1111,7 @@
   }
   .fiche-section h2 {
     color: var(--blue);
-    font-size: 18px;
+    font-size: 1.8rem;
     margin: 0 0 10px;
   }
   .fiche-title {
@@ -1226,7 +1226,7 @@
   }
   .logement-info .material-icons {
     color: var(--blue);
-    font-size: 24px;
+    font-size: 2.4rem;
   }
   .logement-statut,
   .logement-contacts {
@@ -1267,7 +1267,7 @@
   }
   .logement-mig label {
     color: var(--blue);
-    font-size: 13px;
+    font-size: 1.3rem;
   }
   .logement-mig textarea {
     width: 100%;
@@ -1276,7 +1276,7 @@
     border: 1px solid #ccc;
     border-radius: 5px;
     font-family: inherit;
-    font-size: 14px;
+    font-size: 1.4rem;;
     resize: vertical;
   }
   .logement-mig textarea:focus {
@@ -1328,7 +1328,7 @@
     border-radius: 6px;
     background: var(--beige);
     color: var(--blue);
-    font-size: 13px;
+    font-size: 1.3rem;
   }
    
 </style>

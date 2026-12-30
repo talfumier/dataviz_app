@@ -285,10 +285,10 @@
     cursor: pointer;
   }
   .tache-toggle .material-icons {
-    font-size: 24px;
+    font-size: 2.4rem;
   }
   .tache-statut {
-    font-size: 13px;
+    font-size: 1.3rem;
     font-weight: 600;
   }
   .btn-remove {
@@ -300,7 +300,7 @@
     cursor: pointer;
   }
   .btn-remove .material-icons {
-    font-size: 30px;
+    font-size: 3rem;
   }
   .tache-content {
     padding: 16px 16px 0;
@@ -320,7 +320,7 @@
   }
   .tache-section h3 {
     color: var(--blue);
-    font-size: 16px;
+    font-size: 1.6rem;
     margin: 0 0 12px;
   }
   .form-grid {
@@ -372,10 +372,10 @@
     border-radius: 6px;
     background: var(--beige);
     color: var(--blue);
-    font-size: 13px;
+    font-size: 1.3rem;
   }
   .tache-files-message .material-icons {
-    font-size: 20px;
+    font-size: 2rem;
     flex-shrink: 0;
   }
   .tache-toggle .rotating-arrow {

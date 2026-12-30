@@ -425,14 +425,14 @@
     justify-content: center;
     gap: 8px;
     color: #777;
-    font-size: 13px;
+    font-size: 1.3rem;
     text-align: center;
   }
   .file-slot-placeholder .material-icons {
-    font-size: 36px;
+    font-size: 3.6rem;
   }
   .file-slot-name {
-    font-size: 12px;
+    font-size: 1.2rem;
     color: #666;
     text-align: center;
     overflow: hidden;
@@ -455,7 +455,7 @@
     justify-content: center;
   }
   .file-slot-actions .material-icons {
-    font-size: 22px;
+    font-size: 2.2rem;
   }
   .file-slot-delete {
     background: var(--orange);
@@ -468,7 +468,7 @@
   }
   .file-slot-error {
     color: #b3261e;
-    font-size: 13px;
+    font-size: 1.3rem;
     text-align: center;
   }
   /* ANIMATION DE TRAITEMENT */
@@ -525,11 +525,11 @@
     box-sizing: border-box;
   }
   .pdf-preview .material-icons.pdf-icon {
-    font-size: 48px;
+    font-size: 4.8rem;
     color: #b71c1c;
   }
   .pdf-name {
-    font-size: 12px;
+    font-size: 1.2rem;
     font-weight: 600;
     color: var(--blue);
     text-align: center;
@@ -537,7 +537,7 @@
     overflow-wrap: anywhere;
   }
   .pdf-size {
-    font-size: 11px;
+    font-size: 1.1rem;
     color: #777;
   }
 </style>

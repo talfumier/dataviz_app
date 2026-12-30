@@ -40,11 +40,11 @@
     gap: 6px;
     padding: 6px 10px;
     border-radius: 6px;
-    font-size: 13px;
+    font-size: 1.3rem;
     font-weight: 600;
     white-space: nowrap;
   }
   .statut-badge .material-icons {
-    font-size: 20px;
+    font-size: 2rem;
   }
 </style>

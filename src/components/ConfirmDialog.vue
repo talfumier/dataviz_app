@@ -128,7 +128,7 @@
     background: #eeedf6;
   }
   .confirm-icon .material-icons {
-    font-size: 28px;
+    font-size: 2.8rem;
   }
   .confirm-header.danger .confirm-icon {
     color: var(--orange, #ee7219);

@@ -237,7 +237,7 @@
   .feedback-close {
     border: none;
     background: transparent;
-    font-size: 28px;
+    font-size: 2.8rem;
     cursor: pointer;
   }
   .feedback-form {
