@@ -35,6 +35,13 @@ export default async (request) => {
     if (!Array.isArray(taches) || !Array.isArray(tachesDeleted)) {
       return new Response('Liste des tâches non valide', { status: 400 })
     }
+    // VALIDATION DE LA LOCALISATION DES PARTIES COMMUNES
+    if (fiche.mig_text != null && typeof fiche.mig_text !== 'string') {
+      return new Response('Localisation des parties communes non valide', {
+        status: 400,
+      })
+    }
+    const migText = fiche.mig_text?.trim() || null
     // VALIDATION DES FICHIERS DE LA FICHE
     for (const field of FICHE_FILE_FIELDS) {
       if (fiche.idFichetvx != null && !Object.hasOwn(fiche, field)) {
@@ -76,7 +83,8 @@ export default async (request) => {
             responsable,
             date_visite,
             date_debut,
-            date_fin
+            date_fin,
+            mig_text
           )
           SELECT
             l."idLogement",
@@ -91,7 +99,12 @@ export default async (request) => {
             ${fiche.responsable || null},
             ${fiche.date_visite || null}::date,
             ${fiche.date_debut || null}::date,
-            ${fiche.date_fin || null}::date
+            ${fiche.date_fin || null}::date,
+            CASE
+              WHEN LOWER(TRIM(l.type)) = 'parties communes'
+              THEN ${migText}::text
+              ELSE NULL
+            END
           FROM public.tlogement l
           WHERE l."idLogement" = ${fiche.idLogement}
             AND l.statutloc IS DISTINCT FROM 'Sorti du parc'
@@ -186,6 +199,16 @@ export default async (request) => {
           date_fin = ${fiche.date_fin || null}::date,
           "idFichier1" = ${fiche.idFichier1 ?? null},
           "idFichier2" = ${fiche.idFichier2 ?? null},
+          mig_text = CASE
+            WHEN EXISTS (
+              SELECT 1
+              FROM public.tlogement l
+              WHERE l."idLogement" = ${fiche.idLogement}
+                AND LOWER(TRIM(l.type)) = 'parties communes'
+            )
+            THEN ${migText}::text
+            ELSE NULL
+          END,
           date_modif = DEFAULT
         WHERE "idFichetvx" = ${idFichetvx}
         AND (
@@ -197,7 +220,8 @@ export default async (request) => {
           date_debut,
           date_fin,
           "idFichier1",
-          "idFichier2"
+          "idFichier2",
+          mig_text
         ) IS DISTINCT FROM (
           ${fiche.idType}::integer,
           ${fiche.idStatut}::integer,
@@ -207,7 +231,17 @@ export default async (request) => {
           ${fiche.date_debut || null}::date,
           ${fiche.date_fin || null}::date,
           ${fiche.idFichier1 ?? null}::integer,
-          ${fiche.idFichier2 ?? null}::integer
+          ${fiche.idFichier2 ?? null}::integer,
+          CASE
+            WHEN EXISTS (
+              SELECT 1
+              FROM public.tlogement l
+              WHERE l."idLogement" = ${fiche.idLogement}
+                AND LOWER(TRIM(l.type)) = 'parties communes'
+            )
+            THEN ${migText}::text
+            ELSE NULL
+          END
         )
       `,
     ]

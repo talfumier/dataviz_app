@@ -110,6 +110,7 @@ export default async (request) => {
         l.codepostal,
         l.commune,
         l.statutloc,
+        l.type AS type_logement,
         CASE
           WHEN ${mode} <> 'list'
             AND l.statutloc = 'Loué à une famille'

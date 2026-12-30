@@ -60,7 +60,7 @@
 
   const types = computed(() => {
     const values = new Set(
-      pois.value.map(poi => poi.type).filter(Boolean)
+      pois.value.map(poi => poi.type).filter(value => value && privateAccess.value?true:normalize(value) !== 'parties communes')
     )
     return [
       { value: '', label: 'Tous les types' },
@@ -119,7 +119,7 @@
         !keys.length || keys.some(key => searchableText.includes(key))
       // Filtre par type
       const matchType =
-        !type.value || poi.type === type.value
+        !type.value || (poi.type === type.value)  // && privateAccess.value?true:normalize(poi.type)!=='parties communes') 
       // Filtre par statut
       const matchStatus =
         !status.value || poi.statut_loc === status.value

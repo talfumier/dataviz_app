@@ -1,6 +1,7 @@
 <script setup>
   import { computed } from 'vue'
   import router from '@/router'
+  import { normalize } from '@/services/utilityService.mjs';
   import pegmanIcon from '@/assets/pegman.png'
 
   // Données du bâtiment et de ses appartements
@@ -9,13 +10,16 @@
       type: Object,
       required: true
     },
-    tvx:{type:Boolean,default:false}
+    tvx:{type:Boolean,default:false}    //tvx > privateAccess
   })
-  // Trier les appartements par ID croissant
+  // Filtrer et trier les appartements par ID croissant
   const sortedApartments = computed(() =>
-    [...props.group.appartements].sort(
-      (a, b) => Number(a.id) - Number(b.id)
-    )
+    [...props.group.appartements].filter(appt => props.tvx?true:normalize(appt.type)!=='parties communes')
+    .sort((a, b) => {
+      if (String(a.id).startsWith('MIG_')) return -1
+      if (String(b.id).startsWith('MIG_')) return 1
+      return Number(a.id) - Number(b.id)
+    })
   )
   // Vérifier si une valeur est renseignée
   function hasValue(value) {

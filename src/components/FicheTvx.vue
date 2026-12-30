@@ -79,6 +79,9 @@
       String(l.idLogement) === String(fiche.value?.idLogement)
     ) ?? null
   )
+  const isPartiesCommunes = computed(() =>
+    normalize(logement.value?.type_logement) === 'parties communes'
+  )
   //Sélection du logement par recherche 
   const searchLogement = ref('')
   const showLogements = ref(false)
@@ -131,6 +134,7 @@
       idFichier1: null,
       idFichier2: null,
       files: newFicheFileSlots(),
+      mig_text: '',
     }
   }
   //Etat initial
@@ -735,8 +739,8 @@
       <!-- LOGEMENT RECHERCHE ET SELECTION -->
       <section class="fiche-section">
         <div v-if="isCreation" class="form-group">
-          <label for="logement"><h2>Logement *</h2></label>
-          <div v-if="isCreation" class="logement-select">
+          <label for="logement"><h2>{{isPartiesCommunes?'Résidence *':'Logement *'}}</h2></label>
+          <div class="logement-select">
             <div class="logement-select-field">
               <input
                 id="logement"
@@ -784,12 +788,6 @@
               </button>
             </div>
           </div>
-          <input
-            v-else
-            :value="`${fiche.idLogement} - ${logement?.adresse ?? ''}`"
-            type="text"
-            readonly
-          />
         </div>
         <div v-if="logement" class="logement-info">
           <div class="logement-adresse">
@@ -808,29 +806,43 @@
               </div>
             </div>
           </div>
+          <!-- PARTIES COMMUNES -->
+        <div v-if="isPartiesCommunes" class="logement-mig">
+          <label for="mig-text">
+            <strong>Parties communes</strong>
+          </label>
+          <textarea
+            id="mig-text"
+            v-model="fiche.mig_text"
+            placeholder="Détails de la partie commune concernée (bâtiment, étage, escalier, local ...), personne à contacter ..."
+            rows="2"
+            :disabled="saving || !canAccess"
+          ></textarea>
+        </div>
+        <!-- CONTACTS DE LA FAMILLE -->
+        <div v-else-if="logement.contacts?.length"
+          class="logement-contacts"
+        >
           <div
-            v-if="logement.contacts?.length"
-            class="logement-contacts"
+            v-for="contact in logement.contacts"
+            :key="contact.idFamille"
+            class="contact"
           >
-            <div
-              v-for="contact in logement.contacts"
-              :key="contact.idFamille"
-              class="contact"
-            >
-              <span class="material-icons">person</span>
-              <div>
-                <strong>{{ contact.nomfamille }}</strong>
-                <div v-if="contact.telephone">
-                  <a :href="`tel:${contact.telephone}`">
-                    {{ contact.telephone }}
-                  </a>
-                </div>
+            <span class="material-icons">person</span>
+            <div>
+              <strong>{{ contact.nomfamille }}</strong>
+              <div v-if="contact.telephone">
+                <a :href="`tel:${contact.telephone}`">
+                  {{ contact.telephone }}
+                </a>
               </div>
             </div>
           </div>
-          <div v-else class="logement-statut">
-            {{ logement.statutloc || 'Statut non renseigné' }}
-          </div>
+        </div>
+        <!-- STATUT DU LOGEMENT -->
+        <div v-else class="logement-statut">
+          {{ logement.statutloc || 'Statut non renseigné' }}
+        </div>
         </div>
       </section>
      <!-- INFORMATIONS GENERALES -->
@@ -1217,6 +1229,35 @@
       padding-left: 0;
       padding-top: 10px;
     }
+  }
+  /* LOCALISATION PARTIES COMMUNES */
+  .logement-mig {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    min-width: 0;
+    padding-left: 10px;
+    border-left: 1px solid #ddd;
+  }
+  .logement-mig label {
+    color: var(--blue);
+    font-size: 13px;
+  }
+  .logement-mig textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 6px 8px;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+    font-family: inherit;
+    font-size: 14px;
+    resize: vertical;
+  }
+  .logement-mig textarea:focus {
+    outline: none;
+    border-color: var(--cyan);
   }
   /* INFOS GENERALES TOGGLE */
   .fiche-section-toggle {
