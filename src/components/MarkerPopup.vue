@@ -1,9 +1,8 @@
 <script setup>
   import { computed } from 'vue'
   import router from '@/router'
-  import { normalize } from '@/services/utilityService.mjs';
+  import { normalize, openWindow } from '@/services/utilityService.mjs';
   import pegmanIcon from '@/assets/pegman.png'
-
   // Données du bâtiment et de ses appartements
   const props = defineProps({
     group: {
@@ -51,13 +50,20 @@
       'noopener,noreferrer'
     )
   }
-  // Ouvrir liste des fiches
+ // Ouvrir la liste des fiches du logement
   function showTravaux(idLogement) {
-    const url = router.resolve({
+    openWindow(router, 'dataviz-travaux', {
       name: 'travaux',
       query: { idLogement },
-    }).href
-    window.open(url, 'dataviz-travaux')
+    })
+  }
+
+  // Créer une nouvelle fiche pour le logement
+  function createFiche(idLogement) {
+    openWindow(router, 'dataviz-fiche', {
+      name: 'fiche-tvx-new',
+      query: { idLogement },
+    })
   }
 </script>
 
@@ -117,6 +123,7 @@
               type="button"
               class="travaux-btn"
               title="Créer une nouvelle fiche de travaux"
+              @click="createFiche(poi.id)"
             >
               <span class="material-icons">note_add</span>
             </button>

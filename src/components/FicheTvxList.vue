@@ -164,6 +164,8 @@
   )  
   //Etat de la fenêtre dataviz-fiche (si existante)
   let ficheWindow = null
+  let ficheLastSeen = 0
+  const FICHE_PRESENCE_TIMEOUT = 3000
   let windowTimer = null
   const ficheOpened = ref(false)
   function openFiche(route) {
@@ -204,8 +206,16 @@
       deleting.value = false
     }
   }
+  function requestFicheStatus() {
+    channel?.postMessage({
+      type: 'fiche-status-request',
+    })
+    checkFicheWindow()
+  }
   function checkFicheWindow() {
-    ficheOpened.value = !!ficheWindow && !ficheWindow.closed
+    const directAccess =!!ficheWindow && !ficheWindow.closed
+    const detectedAccess =Date.now() - ficheLastSeen < FICHE_PRESENCE_TIMEOUT
+    ficheOpened.value = directAccess || detectedAccess
   }
   // Initialisation
   watch(
@@ -225,14 +235,17 @@
     { immediate: true }
   )
   onMounted(() => {
-    if (!isMobileDevice()){
-      windowTimer = setInterval(checkFicheWindow, 500)
-    }    
     window.name = 'dataviz-travaux'
-    document.title = 'HHSG - Travaux'
+    document.title = 'HHSG - Liste Travaux'
     if (typeof BroadcastChannel !== 'undefined') {
       channel = new BroadcastChannel('dataviz-travaux')
       channel.onmessage = event => {
+        // DETECTION DE LA FENETRE FICHE
+        if (event.data?.type === 'fiche-opened') {
+          ficheLastSeen = Date.now()
+          checkFicheWindow()
+        }
+        // ACTUALISATION DE LA LISTE
         if (
           canAccess.value &&
           ['fiche-updated', 'fiche-deleted'].includes(
@@ -243,9 +256,19 @@
         }
       }
     }
+    // SURVEILLANCE DE LA FENETRE FICHE SUR PC
+    if (!isMobileDevice()) {
+      requestFicheStatus()
+      windowTimer = setInterval(
+        requestFicheStatus,
+        1000
+      )
+      window.addEventListener('focus', requestFicheStatus)
+    }
   })
   onUnmounted(() => {
     clearInterval(windowTimer)
+    window.removeEventListener('focus', requestFicheStatus)
     channel?.close()
     channel = null
   })

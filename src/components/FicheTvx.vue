@@ -639,9 +639,29 @@
     },
     { immediate: true }
   )
+  function notifyFicheOpened() {
+    if (window.name === 'dataviz-fiche') {
+      channel?.postMessage({
+        type: 'fiche-opened',
+      })
+    }
+  }
+  function notifyFicheClosed() {
+    if (window.name === 'dataviz-fiche') {
+      channel?.postMessage({
+        type: 'fiche-closed',
+      })
+    }
+  }
   onMounted(() => {
+    document.title = 'HHSG - Fiche Travaux'
     channel = new BroadcastChannel('dataviz-travaux')
     channel.onmessage = async (event) => {
+      // DEMANDE DE PRESENCE DE LA FENETRE FICHE
+      if (event.data?.type === 'fiche-status-request') {
+        notifyFicheOpened()
+      }
+      // SUPPRESSION DE LA FICHE EN COURS
       if (
         canAccess.value &&
         event.data?.type === 'fiche-deleted' &&
@@ -651,6 +671,8 @@
         await init()
       }
     }
+    // SIGNALER LA PRESENCE DE LA FENETRE
+    notifyFicheOpened()
     stickyObserver = new ResizeObserver(updateStickyPositions)
     observeStickyHeaders()
     window.addEventListener('scroll', checkInfosSticky, {
@@ -658,10 +680,12 @@
     })
     window.addEventListener('resize', checkInfosSticky)
     checkInfosSticky()
+    window.addEventListener('pagehide', notifyFicheClosed)
   })
   onUnmounted(() => {
     requestId++
-
+    notifyFicheClosed()
+    window.removeEventListener('pagehide', notifyFicheClosed)
     channel?.close()
     channel = null
     stickyObserver?.disconnect()
