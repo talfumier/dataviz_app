@@ -117,7 +117,7 @@
   }
   .content.auth {
     /* max-width: 400px; */
-    width:300px;
+    width:330px;
     margin-top: 20px;
   }
   .card {

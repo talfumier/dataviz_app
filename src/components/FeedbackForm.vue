@@ -232,7 +232,7 @@
   }
   .feedback-header h2 {
     margin: 0;
-    font-size: 1.15rem;
+    font-size: 1.6rem;
   }
   .feedback-close {
     border: none;
@@ -247,7 +247,7 @@
   }
   .feedback-form label {
     font-weight: 600;
-    font-size: 0.9rem;
+    font-size: 1.5rem;
   }
   .feedback-form select,
   .feedback-form input,

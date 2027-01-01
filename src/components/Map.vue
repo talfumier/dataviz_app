@@ -622,6 +622,7 @@
   :deep(.leaflet-control-layers-toggle),
   :deep(.leaflet-control-layers label),
   :deep(.leaflet-control-layers input) {
+    font-size: 1.3rem;
     cursor: pointer;
   }   
   /* =========================================
