@@ -425,6 +425,7 @@
       />
       <LoadingErrorDialog v-if="canAccess && loaded && !loading && !error && !filtered.length"
         message="Aucune fiche trouvée"
+        type="info"
       />
       <!-- Liste des fiches -->
       <div v-if="!loading" class="fiche-list">
