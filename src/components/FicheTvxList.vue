@@ -283,14 +283,14 @@
     >    
       <template #navigation>
         <button
-          class="btn btn-primary max-w"
+          class="btn btn-primary"
           @click="openWindow(router,'dataviz-carte',{name:['admin','private'].includes(role)?'map-private':'map'})"
         >
           <span class="material-icons">arrow_back</span>
           <span class="btn-label">Retour carte</span>
         </button>
         <button v-if="!isMobileDevice()" 
-          class="btn btn-primary max-w "
+          class="btn btn-primary "
           :disabled="!ficheOpened"
           @click="openWindow(router,'dataviz-fiche')"
         >

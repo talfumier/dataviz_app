@@ -188,41 +188,9 @@ export default async (request) => {
       `,
       // Mise à jour de la fiche si changement dans son contenu
       sql`
-        UPDATE public.tfichetvx
-        SET
-          "idType" = ${fiche.idType},
-          "idStatut" = ${fiche.idStatut},
-          demandeur = ${fiche.demandeur || null},
-          responsable = ${fiche.responsable || null},
-          date_visite = ${fiche.date_visite || null}::date,
-          date_debut = ${fiche.date_debut || null}::date,
-          date_fin = ${fiche.date_fin || null}::date,
-          "idFichier1" = ${fiche.idFichier1 ?? null},
-          "idFichier2" = ${fiche.idFichier2 ?? null},
-          mig_text = CASE
-            WHEN EXISTS (
-              SELECT 1
-              FROM public.tlogement l
-              WHERE l."idLogement" = ${fiche.idLogement}
-                AND LOWER(TRIM(l.type)) = 'parties communes'
-            )
-            THEN ${migText}::text
-            ELSE NULL
-          END,
-          date_modif = DEFAULT
-        WHERE "idFichetvx" = ${idFichetvx}
-        AND (
-          "idType",
-          "idStatut",
-          demandeur,
-          responsable,
-          date_visite,
-          date_debut,
-          date_fin,
-          "idFichier1",
-          "idFichier2",
-          mig_text
-        ) IS DISTINCT FROM (
+        SELECT public.update_fiche_tvx(
+          ${idFichetvx}::integer,
+          ${fiche.idLogement}::varchar,
           ${fiche.idType}::integer,
           ${fiche.idStatut}::integer,
           ${fiche.demandeur || null}::varchar,
@@ -232,16 +200,7 @@ export default async (request) => {
           ${fiche.date_fin || null}::date,
           ${fiche.idFichier1 ?? null}::integer,
           ${fiche.idFichier2 ?? null}::integer,
-          CASE
-            WHEN EXISTS (
-              SELECT 1
-              FROM public.tlogement l
-              WHERE l."idLogement" = ${fiche.idLogement}
-                AND LOWER(TRIM(l.type)) = 'parties communes'
-            )
-            THEN ${migText}::text
-            ELSE NULL
-          END
+          ${migText}::text
         )
       `,
     ]
@@ -289,44 +248,20 @@ export default async (request) => {
         `)
         // Modification d'une tâche si changement dans son contenu > IS DISTINCT FROM
         queries.push(sql`
-          UPDATE public.ttache
-          SET
-            "idType" = ${tache.idType},
-            "idStatut" = ${tache.idStatut},
-            pb_desc = ${tache.pb_desc || null},
-            res_desc = ${tache.res_desc || null},
-            intervenant = ${tache.intervenant || null},
-            date_res = ${tache.date_res || null}::date,
-            "idFichier_pb1" = ${tache.idFichier_pb1},
-            "idFichier_pb2" = ${tache.idFichier_pb2},
-            "idFichier_res1" = ${tache.idFichier_res1},
-            "idFichier_res2" = ${tache.idFichier_res2},
-            date_modif = DEFAULT
-          WHERE "idTache" = ${tache.idTache}
-            AND "idFichetvx" = ${idFichetvx}
-            AND (
-              "idType",
-              "idStatut",
-              pb_desc,
-              res_desc,
-              intervenant,
-              date_res,
-              "idFichier_pb1",
-              "idFichier_pb2",
-              "idFichier_res1",
-              "idFichier_res2"
-            ) IS DISTINCT FROM (
-              ${tache.idType}::integer,
-              ${tache.idStatut}::integer,
-              ${tache.pb_desc || null}::text,
-              ${tache.res_desc || null}::text,
-              ${tache.intervenant || null}::text,
-              ${tache.date_res || null}::date,
-              ${tache.idFichier_pb1}::integer,
-              ${tache.idFichier_pb2}::integer,
-              ${tache.idFichier_res1}::integer,
-              ${tache.idFichier_res2}::integer
-            )
+          SELECT public.update_tache_tvx(
+            ${tache.idTache}::integer,
+            ${idFichetvx}::integer,
+            ${tache.idType}::integer,
+            ${tache.idStatut}::integer,
+            ${tache.pb_desc || null}::text,
+            ${tache.res_desc || null}::text,
+            ${tache.intervenant || null}::text,
+            ${tache.date_res || null}::date,
+            ${tache.idFichier_pb1}::integer,
+            ${tache.idFichier_pb2}::integer,
+            ${tache.idFichier_res1}::integer,
+            ${tache.idFichier_res2}::integer
+          )
         `)
       }
     }

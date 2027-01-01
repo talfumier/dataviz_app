@@ -25,57 +25,14 @@ export default async () => {
     const cutoffDate = new Date(cutoff).toISOString()
     // RECHERCHE DES FICHIERS ORPHELINS DANS POSTGRESQL
     const orphanFiles = await sql`
-      SELECT
-        f."idFichier",
-        f.public_id,
-        f.resource_type
-      FROM public.tfichier f
-      WHERE f.date_creation < ${cutoffDate}::timestamptz
-        AND NOT EXISTS (
-          SELECT 1
-          FROM public.ttache t
-          WHERE f."idFichier" IN (
-            t."idFichier_pb1",
-            t."idFichier_pb2",
-            t."idFichier_res1",
-            t."idFichier_res2"
-          )
-        )
-        AND NOT EXISTS (
-          SELECT 1
-          FROM public.tfichetvx ft
-          WHERE f."idFichier" IN (
-            ft."idFichier1",
-            ft."idFichier2"
-          )
-        )
+      SELECT * FROM public.get_orphan_files(${cutoffDate}::timestamptz)
     `
     console.log('Fichiers PostgreSQL orphelins :', orphanFiles.length)
     let deletedDatabase = 0
     // SUPPRESSION DES FICHIERS ORPHELINS DANS POSTGRESQL
     if (!DRY_RUN) {
       const deleted = await sql`
-        DELETE FROM public.tfichier f
-        WHERE f.date_creation < ${cutoffDate}::timestamptz
-          AND NOT EXISTS (
-            SELECT 1
-            FROM public.ttache t
-            WHERE f."idFichier" IN (
-              t."idFichier_pb1",
-              t."idFichier_pb2",
-              t."idFichier_res1",
-              t."idFichier_res2"
-            )
-          )
-          AND NOT EXISTS (
-            SELECT 1
-            FROM public.tfichetvx ft
-            WHERE f."idFichier" IN (
-              ft."idFichier1",
-              ft."idFichier2"
-            )
-          )
-        RETURNING f."idFichier"
+        SELECT * FROM public.delete_orphan_files(${cutoffDate}::timestamptz)
       `
       deletedDatabase = deleted.length
     }

@@ -839,7 +839,7 @@
             id="mig-text"
             v-model="fiche.mig_text"
             placeholder="Détails de la partie commune concernée (bâtiment, étage, escalier, local ...), personne à contacter ..."
-            rows="2"
+            rows="4"
             :disabled="saving || !canAccess"
           ></textarea>
         </div>

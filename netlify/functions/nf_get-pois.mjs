@@ -9,37 +9,7 @@ export default async function handler(request) {
   const params = new URL(request.url).searchParams
   const role = params.get('role')
 
-  const pois = await sql`
-    SELECT
-      l."idLogement" AS id,
-      l.adresse,
-      l.adresse2,
-      l.etage,
-      l.codepostal AS "codePostal",
-      l.commune,
-      l.statutloc AS statut_loc,
-      l.latitude,
-      l.longitude,
-      l.type,
-      l.surfaceh AS "surfaceH",
-      l.typeprop AS "typeProp",
-      f."idFamille" AS id_famille,
-      f.nomfamille AS nom_famille,
-      f.telephone AS tel_famille,
-      COALESCE(tvx.nb_fiches, 0) AS "nbFichesTvx"
-    FROM public.tlogement AS l
-    LEFT JOIN public.tlogement_famille AS lf
-      ON l."idLogement" = lf."idLogement"
-    LEFT JOIN public.tfamille AS f
-      ON lf."idFamille" = f."idFamille"
-    LEFT JOIN (
-        SELECT
-            "idLogement",
-            COUNT(*)::INTEGER AS nb_fiches
-        FROM public.tfichetvx
-        GROUP BY "idLogement"
-    ) tvx ON tvx."idLogement" = l."idLogement";     
-  `
+  const pois = (await sql`SELECT public.get_pois() AS poi`).map((row) => row.poi)
   const auth = nf_isAuthenticated(request)
   const privateAccess = auth.authenticated && ['admin', 'private'].includes(role)
   const data = pois.map((poi) => ({
