@@ -224,6 +224,7 @@ export default async (request) => {
             pb_desc,
             res_desc,
             intervenant,
+            date_debut,
             date_res
           )
           VALUES (
@@ -233,6 +234,7 @@ export default async (request) => {
             ${tache.pb_desc || null},
             ${tache.res_desc || null},
             ${tache.intervenant || null},
+            ${tache.date_debut || null}::date,
             ${tache.date_res || null}::date
           )
         `)
@@ -256,6 +258,7 @@ export default async (request) => {
             ${tache.pb_desc || null}::text,
             ${tache.res_desc || null}::text,
             ${tache.intervenant || null}::text,
+            ${tache.date_debut || null}::date,
             ${tache.date_res || null}::date,
             ${tache.idFichier_pb1}::integer,
             ${tache.idFichier_pb2}::integer,
@@ -288,6 +291,12 @@ export default async (request) => {
       return new Response('Une référence de la fiche ou de ses tâches est inexistante', {
         status: 409,
       })
+    }
+    if (error.code === '23514' && error.constraint === 'chk_tache_dates') {
+      return new Response(
+        'La date de résolution doit être postérieure ou égale à la date de début de la tâche',
+        { status: 400 },
+      )
     }
     console.error('Erreur enregistrement fiche de travaux', error)
     return new Response('Erreur serveur', { status: 500 })

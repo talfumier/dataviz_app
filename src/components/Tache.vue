@@ -233,7 +233,7 @@
             />
           </div>
         </div>
-        <div class="form-grid">
+        <!-- <div class="form-grid">
           <div class="form-group">
             <label>Intervenant</label>
             <input
@@ -246,6 +246,31 @@
             <input
               v-model="tache.date_res"
               type="date"
+            />
+          </div>
+        </div> -->
+        <div class="form-grid">
+          <div class="form-group intervenant">
+            <label>Intervenant</label>
+            <input
+              v-model.trim="tache.intervenant"
+              type="text"
+            />
+          </div>
+          <div class="form-group">
+            <label>Date de début</label>
+            <input
+              v-model="tache.date_debut"
+              type="date"
+              :max="tache.date_res || undefined"
+            />
+          </div>
+          <div class="form-group">
+            <label>Date de résolution</label>
+            <input
+              v-model="tache.date_res"
+              type="date"
+              :min="tache.date_debut || undefined"
             />
           </div>
         </div>
@@ -335,6 +360,9 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
+  }
+  .form-group.intervenant {
+    grid-column: 1 / -1;
   }
   .form-group textarea {
     width: 100%;

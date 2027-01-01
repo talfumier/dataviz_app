@@ -109,11 +109,43 @@
     searchLogement.value = ''
     showLogements.value = false
   }
-
+  const datesError = computed(() => {
+    if (!fiche.value) return null
+    const dateDebut = fiche.value.date_debut
+    const dateFin = fiche.value.date_fin
+    // Vérification des dates de la fiche
+    if (dateDebut && dateFin && dateFin < dateDebut) {
+      return 'La date de fin de la fiche est antérieure à sa date de début.'
+    }
+    // Vérification des dates des tâches
+    for (const [index, tache] of taches.value.entries()) {
+      if (
+        tache.date_debut &&
+        tache.date_res &&
+        tache.date_res < tache.date_debut
+      ) {
+        return `Tâche n° ${index + 1} : la date de résolution est antérieure à la date de début.`
+      }
+      if (
+        tache.date_debut &&
+        (!dateDebut || tache.date_debut < dateDebut)
+      ) {
+        return `Tâche n° ${index + 1} : la date de début est antérieure à celle de la fiche ou celle-ci n'est pas renseignée.`
+      }
+      if (
+        tache.date_res &&
+        (!dateFin || tache.date_res > dateFin)
+      ) {
+        return `Tâche n° ${index + 1} : la date de résolution est postérieure à la date de fin de la fiche ou celle-ci n'est pas renseignée.`
+      }
+    }
+    return null
+  })
   const isValid = computed(() =>
     !!fiche.value?.idLogement &&
     !!fiche.value?.idType &&
-    !!fiche.value?.idStatut&&
+    !!fiche.value?.idStatut &&
+    !datesError.value &&
     taches.value.every(tache =>
       !!tache.idType &&
       !!tache.idStatut
@@ -295,6 +327,7 @@
         // Récupération des tâches
         taches.value = (result.taches ?? []).map(tache => ({
           ...tache,
+          date_debut: formatDateInput(tache.date_debut),
           date_res: formatDateInput(tache.date_res),
           files: newFileSlots(tache),
         }))
@@ -329,6 +362,39 @@
     { immediate: true }
   )
   //GESTION DES TACHES
+    // Ajustement des dates de la fiche en fonction des dates des tâches (fiche.date_debut : avancée si une tâche commence plus tôt,
+    // fiche.date_fin : repoussée si une tâche se termine plus tard) - période de la fiche n'est jamais automatiquement raccourcie
+  watch(
+    () => taches.value.map(tache => [
+      tache.date_debut,
+      tache.date_res,
+    ]),
+    () => {
+      if (!fiche.value || loading.value || saving.value) return
+      for (const tache of taches.value) {
+        // Ajustement de la date de début
+        if (
+          tache.date_debut &&
+          (
+            !fiche.value.date_debut ||
+            tache.date_debut < fiche.value.date_debut
+          )
+        ) {
+          fiche.value.date_debut = tache.date_debut
+        }
+        // Ajustement de la date de fin
+        if (
+          tache.date_res &&
+          (
+            !fiche.value.date_fin ||
+            tache.date_res > fiche.value.date_fin
+          )
+        ) {
+          fiche.value.date_fin = tache.date_res
+        }
+      }
+    }
+  )
   let tacheSeq = 0
   function newTache() {
     return {
@@ -340,6 +406,7 @@
       pb_desc: '',
       idFichier_pb1: null,
       idFichier_pb2: null,
+      date_debut: fiche.value.date_debut || '',
       res_desc: '',
       idFichier_res1: null,
       idFichier_res2: null,
@@ -960,6 +1027,7 @@
               id="date-debut"
               v-model="fiche.date_debut"
               type="date"
+              :max="fiche.date_fin || undefined"
             />
           </div>
           <div class="form-group">
@@ -968,6 +1036,7 @@
               id="date-fin"
               v-model="fiche.date_fin"
               type="date"
+              :min="fiche.date_debut || undefined"
             />
           </div>
           <div v-if="!isCreation" class="fiche-files">
@@ -1002,6 +1071,10 @@
       <section class="fiche-section">
         <div class="taches-header">
           <h2>Tâches ({{ taches.length }})</h2>
+        </div>
+        <div v-if="datesError" class="dates-error" role="alert">
+          <span class="material-icons">warning_amber</span>
+          {{ datesError }}
         </div>
         <p v-if="!taches.length">
           Aucune tâche enregistrée
@@ -1310,6 +1383,17 @@
   }
   .taches-header h2 {
     margin: 0;
+  }
+  .dates-error {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px;
+    margin-bottom: 12px;
+    border-radius: 6px;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-size: 1.3rem;
   }
   .fiche-files {
     grid-column: 1 / -1;
