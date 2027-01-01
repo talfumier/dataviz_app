@@ -115,7 +115,7 @@
   }
   .confirm-header h3 {
     margin: 0;
-    font-size: 1.15rem;
+    font-size: 1.6rem;
   }
   .confirm-icon {
     display: flex;
@@ -138,7 +138,7 @@
     margin: 20px 0;
     line-height: 1.6;
     white-space: pre-line;
-    font-size: 0.95rem;
+    font-size: 1.5rem;
   }
   .confirm-actions {
     display: flex;
