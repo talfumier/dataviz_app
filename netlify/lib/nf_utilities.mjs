@@ -175,3 +175,6 @@ export async function nf_cleanupOTP(store) {
   }
   return deleted
 }
+export function validId(value) {
+  return Number.isInteger(value) && value > 0 && value <= 2147483647
+}

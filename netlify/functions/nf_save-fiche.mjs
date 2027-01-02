@@ -1,12 +1,8 @@
 import { sql } from '../lib/nf_database.mjs'
-import { nf_isAuthenticated, nf_isSameOrigin } from '../lib/nf_utilities.mjs'
+import { nf_isAuthenticated, nf_isSameOrigin, validId } from '../lib/nf_utilities.mjs'
 
 const FILE_FIELDS = ['idFichier_pb1', 'idFichier_pb2', 'idFichier_res1', 'idFichier_res2']
 const FICHE_FILE_FIELDS = ['idFichier1', 'idFichier2']
-
-function validId(value) {
-  return Number.isInteger(value) && value > 0 && value <= 2147483647
-}
 export default async (request) => {
   if (request.method !== 'POST') {
     return new Response('Méthode non autorisée', { status: 405 })

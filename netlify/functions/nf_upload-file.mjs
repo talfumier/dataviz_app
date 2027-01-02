@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { sql } from '../lib/nf_database.mjs'
 import { cloudinary, cloudinaryFolder } from '../lib/nf_cloudinary.mjs'
-import { nf_isAuthenticated, nf_isSameOrigin } from '../lib/nf_utilities.mjs'
+import { nf_isAuthenticated, nf_isSameOrigin, validId } from '../lib/nf_utilities.mjs'
 
 const ALLOWED_TYPES = {
   'image/jpeg': {
@@ -55,9 +55,6 @@ function uploadFile(buffer, publicId, options) {
     stream.on('error', reject)
     stream.end(buffer)
   })
-}
-function validId(id) {
-  return Number.isInteger(id) && id > 0 && id <= 2147483647
 }
 export default async (request) => {
   if (request.method !== 'POST') {
