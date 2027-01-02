@@ -79,6 +79,9 @@
       String(l.idLogement) === String(fiche.value?.idLogement)
     ) ?? null
   )
+  const isPartiesCommunes = computed(() =>
+    normalize(logement.value?.type_logement) === 'parties communes'
+  )
   //Sélection du logement par recherche 
   const searchLogement = ref('')
   const showLogements = ref(false)
@@ -106,11 +109,43 @@
     searchLogement.value = ''
     showLogements.value = false
   }
-
+  const datesError = computed(() => {
+    if (!fiche.value) return null
+    const dateDebut = fiche.value.date_debut
+    const dateFin = fiche.value.date_fin
+    // Vérification des dates de la fiche
+    if (dateDebut && dateFin && dateFin < dateDebut) {
+      return 'La date de fin de la fiche est antérieure à sa date de début.'
+    }
+    // Vérification des dates des tâches
+    for (const [index, tache] of taches.value.entries()) {
+      if (
+        tache.date_debut &&
+        tache.date_res &&
+        tache.date_res < tache.date_debut
+      ) {
+        return `Tâche n° ${index + 1} : la date de résolution est antérieure à la date de début.`
+      }
+      if (
+        tache.date_debut &&
+        (!dateDebut || tache.date_debut < dateDebut)
+      ) {
+        return `Tâche n° ${index + 1} : la date de début est antérieure à celle de la fiche ou celle-ci n'est pas renseignée.`
+      }
+      if (
+        tache.date_res &&
+        (!dateFin || tache.date_res > dateFin)
+      ) {
+        return `Tâche n° ${index + 1} : la date de résolution est postérieure à la date de fin de la fiche ou celle-ci n'est pas renseignée.`
+      }
+    }
+    return null
+  })
   const isValid = computed(() =>
     !!fiche.value?.idLogement &&
     !!fiche.value?.idType &&
-    !!fiche.value?.idStatut&&
+    !!fiche.value?.idStatut &&
+    !datesError.value &&
     taches.value.every(tache =>
       !!tache.idType &&
       !!tache.idStatut
@@ -131,6 +166,7 @@
       idFichier1: null,
       idFichier2: null,
       files: newFicheFileSlots(),
+      mig_text: '',
     }
   }
   //Etat initial
@@ -291,6 +327,7 @@
         // Récupération des tâches
         taches.value = (result.taches ?? []).map(tache => ({
           ...tache,
+          date_debut: formatDateInput(tache.date_debut),
           date_res: formatDateInput(tache.date_res),
           files: newFileSlots(tache),
         }))
@@ -325,6 +362,39 @@
     { immediate: true }
   )
   //GESTION DES TACHES
+    // Ajustement des dates de la fiche en fonction des dates des tâches (fiche.date_debut : avancée si une tâche commence plus tôt,
+    // fiche.date_fin : repoussée si une tâche se termine plus tard) - période de la fiche n'est jamais automatiquement raccourcie
+  watch(
+    () => taches.value.map(tache => [
+      tache.date_debut,
+      tache.date_res,
+    ]),
+    () => {
+      if (!fiche.value || loading.value || saving.value) return
+      for (const tache of taches.value) {
+        // Ajustement de la date de début
+        if (
+          tache.date_debut &&
+          (
+            !fiche.value.date_debut ||
+            tache.date_debut < fiche.value.date_debut
+          )
+        ) {
+          fiche.value.date_debut = tache.date_debut
+        }
+        // Ajustement de la date de fin
+        if (
+          tache.date_res &&
+          (
+            !fiche.value.date_fin ||
+            tache.date_res > fiche.value.date_fin
+          )
+        ) {
+          fiche.value.date_fin = tache.date_res
+        }
+      }
+    }
+  )
   let tacheSeq = 0
   function newTache() {
     return {
@@ -336,6 +406,7 @@
       pb_desc: '',
       idFichier_pb1: null,
       idFichier_pb2: null,
+      date_debut: fiche.value.date_debut || '',
       res_desc: '',
       idFichier_res1: null,
       idFichier_res2: null,
@@ -635,9 +706,29 @@
     },
     { immediate: true }
   )
+  function notifyFicheOpened() {
+    if (window.name === 'dataviz-fiche') {
+      channel?.postMessage({
+        type: 'fiche-opened',
+      })
+    }
+  }
+  function notifyFicheClosed() {
+    if (window.name === 'dataviz-fiche') {
+      channel?.postMessage({
+        type: 'fiche-closed',
+      })
+    }
+  }
   onMounted(() => {
+    document.title = 'HHSG - Fiche Travaux'
     channel = new BroadcastChannel('dataviz-travaux')
     channel.onmessage = async (event) => {
+      // DEMANDE DE PRESENCE DE LA FENETRE FICHE
+      if (event.data?.type === 'fiche-status-request') {
+        notifyFicheOpened()
+      }
+      // SUPPRESSION DE LA FICHE EN COURS
       if (
         canAccess.value &&
         event.data?.type === 'fiche-deleted' &&
@@ -647,6 +738,8 @@
         await init()
       }
     }
+    // SIGNALER LA PRESENCE DE LA FENETRE
+    notifyFicheOpened()
     stickyObserver = new ResizeObserver(updateStickyPositions)
     observeStickyHeaders()
     window.addEventListener('scroll', checkInfosSticky, {
@@ -654,10 +747,12 @@
     })
     window.addEventListener('resize', checkInfosSticky)
     checkInfosSticky()
+    window.addEventListener('pagehide', notifyFicheClosed)
   })
   onUnmounted(() => {
     requestId++
-
+    notifyFicheClosed()
+    window.removeEventListener('pagehide', notifyFicheClosed)
     channel?.close()
     channel = null
     stickyObserver?.disconnect()
@@ -735,8 +830,8 @@
       <!-- LOGEMENT RECHERCHE ET SELECTION -->
       <section class="fiche-section">
         <div v-if="isCreation" class="form-group">
-          <label for="logement"><h2>Logement *</h2></label>
-          <div v-if="isCreation" class="logement-select">
+          <label for="logement"><h2>{{isPartiesCommunes?'Résidence *':'Logement *'}}</h2></label>
+          <div class="logement-select">
             <div class="logement-select-field">
               <input
                 id="logement"
@@ -784,12 +879,6 @@
               </button>
             </div>
           </div>
-          <input
-            v-else
-            :value="`${fiche.idLogement} - ${logement?.adresse ?? ''}`"
-            type="text"
-            readonly
-          />
         </div>
         <div v-if="logement" class="logement-info">
           <div class="logement-adresse">
@@ -808,29 +897,43 @@
               </div>
             </div>
           </div>
+          <!-- PARTIES COMMUNES -->
+        <div v-if="isPartiesCommunes" class="logement-mig">
+          <label for="mig-text">
+            <strong>Parties communes</strong>
+          </label>
+          <textarea
+            id="mig-text"
+            v-model="fiche.mig_text"
+            placeholder="Détails de la partie commune concernée (bâtiment, étage, escalier, local ...), personne à contacter ..."
+            rows="4"
+            :disabled="saving || !canAccess"
+          ></textarea>
+        </div>
+        <!-- CONTACTS DE LA FAMILLE -->
+        <div v-else-if="logement.contacts?.length"
+          class="logement-contacts"
+        >
           <div
-            v-if="logement.contacts?.length"
-            class="logement-contacts"
+            v-for="contact in logement.contacts"
+            :key="contact.idFamille"
+            class="contact"
           >
-            <div
-              v-for="contact in logement.contacts"
-              :key="contact.idFamille"
-              class="contact"
-            >
-              <span class="material-icons">person</span>
-              <div>
-                <strong>{{ contact.nomfamille }}</strong>
-                <div v-if="contact.telephone">
-                  <a :href="`tel:${contact.telephone}`">
-                    {{ contact.telephone }}
-                  </a>
-                </div>
+            <span class="material-icons">person</span>
+            <div>
+              <strong>{{ contact.nomfamille }}</strong>
+              <div v-if="contact.telephone">
+                <a :href="`tel:${contact.telephone}`">
+                  {{ contact.telephone }}
+                </a>
               </div>
             </div>
           </div>
-          <div v-else class="logement-statut">
-            {{ logement.statutloc || 'Statut non renseigné' }}
-          </div>
+        </div>
+        <!-- STATUT DU LOGEMENT -->
+        <div v-else class="logement-statut">
+          {{ logement.statutloc || 'Statut non renseigné' }}
+        </div>
         </div>
       </section>
      <!-- INFORMATIONS GENERALES -->
@@ -924,6 +1027,7 @@
               id="date-debut"
               v-model="fiche.date_debut"
               type="date"
+              :max="fiche.date_fin || undefined"
             />
           </div>
           <div class="form-group">
@@ -932,6 +1036,7 @@
               id="date-fin"
               v-model="fiche.date_fin"
               type="date"
+              :min="fiche.date_debut || undefined"
             />
           </div>
           <div v-if="!isCreation" class="fiche-files">
@@ -967,6 +1072,10 @@
         <div class="taches-header">
           <h2>Tâches ({{ taches.length }})</h2>
         </div>
+        <div v-if="datesError" class="dates-error" role="alert">
+          <span class="material-icons">warning_amber</span>
+          {{ datesError }}
+        </div>
         <p v-if="!taches.length">
           Aucune tâche enregistrée
         </p>
@@ -997,7 +1106,7 @@
     max-width: 800px;
     margin: 0 auto;
     color: var(--blue);
-    font-size: 14px;
+    font-size: 1.4rem;;
     padding:0 12px;
     --fiche-sticky-height: 157px;
     --tache-header-height: 44px;
@@ -1075,7 +1184,7 @@
   }
   .fiche-section h2 {
     color: var(--blue);
-    font-size: 18px;
+    font-size: 1.8rem;
     margin: 0 0 10px;
   }
   .fiche-title {
@@ -1190,7 +1299,7 @@
   }
   .logement-info .material-icons {
     color: var(--blue);
-    font-size: 24px;
+    font-size: 2.4rem;
   }
   .logement-statut,
   .logement-contacts {
@@ -1217,6 +1326,35 @@
       padding-left: 0;
       padding-top: 10px;
     }
+  }
+  /* LOCALISATION PARTIES COMMUNES */
+  .logement-mig {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    min-width: 0;
+    padding-left: 10px;
+    border-left: 1px solid #ddd;
+  }
+  .logement-mig label {
+    color: var(--blue);
+    font-size: 1.3rem;
+  }
+  .logement-mig textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 6px 8px;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+    font-family: inherit;
+    font-size: 1.4rem;;
+    resize: vertical;
+  }
+  .logement-mig textarea:focus {
+    outline: none;
+    border-color: var(--cyan);
   }
   /* INFOS GENERALES TOGGLE */
   .fiche-section-toggle {
@@ -1246,6 +1384,17 @@
   .taches-header h2 {
     margin: 0;
   }
+  .dates-error {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px;
+    margin-bottom: 12px;
+    border-radius: 6px;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-size: 1.3rem;
+  }
   .fiche-files {
     grid-column: 1 / -1;
     display: grid;
@@ -1263,7 +1412,7 @@
     border-radius: 6px;
     background: var(--beige);
     color: var(--blue);
-    font-size: 13px;
+    font-size: 1.3rem;
   }
    
 </style>

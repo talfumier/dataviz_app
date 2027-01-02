@@ -4,15 +4,18 @@
       type: String,
       default: 'Veuillez patienter...',
     },
-    type:{type:String,default:'standard'}
+    type:{
+      type: String,default: 'loading',
+      validator: value => ['loading', 'error', 'info'].includes(value),
+    },
   })
 </script>
 
 <template>
-  <Teleport to="body">
-    <div class="loading-overlay">
-      <div :class="['loading-dialog',type==='error'?'error':'']" role="status" aria-live="polite">
-        <span v-if="type!=='error'" class="loading-spinner"></span>
+  <Teleport to="body" :disabled="type !== 'loading'">
+    <div :class="type === 'loading' ? 'loading-overlay' : 'message-container'">
+      <div :class="['loading-dialog', type]" role="status">
+        <span v-if="type === 'loading'" class="loading-spinner"></span>
         <span>{{ message }}</span>
       </div>
     </div>
@@ -36,6 +39,7 @@
     gap: 16px;
     padding: 10px;
     background: var(--white);
+    font-size: 1.7rem;
     color: var(--blue);
     border-radius: 8px;
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
@@ -54,6 +58,11 @@
     border-top-color: var(--blue);
     border-radius: 50%;
     animation: spin 0.8s linear infinite;
+  }
+  .message-container {
+  display: flex;
+    justify-content: center;
+    padding: 15px;
   }
   @keyframes spin {
     to {

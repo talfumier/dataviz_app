@@ -10,6 +10,11 @@
   } from 'vue'
   import { RouterView, useRoute } from 'vue-router'
   import { checkAuth } from './services/authService.mjs'
+  import {      //statistiques de connexions tconnexion
+    initConnexion,
+    syncConnexion,
+    closeConnexion,
+  } from './services/connexionService.mjs'
   import LoginPanel from './components/LoginPanel.vue'
   import LoadingErrorDialog from './components/LoadingErrorDialog.vue'
 
@@ -44,6 +49,17 @@
       )
     )
   )
+  // ROLE DE LA CONNEXION
+  const connexionRole = computed(() => {
+    if (checkingAuth.value) return null
+    if (
+      authenticated.value &&
+      ['admin', 'private'].includes(role.value)
+    ) {
+      return role.value
+    }
+    return url_role.value === 'public' ? 'public' : null
+  })
   // Annulation du timer d'expiration
   function clearExpirationTimer() {
     if (expirationTimer !== null) {
@@ -118,12 +134,21 @@
     [authenticated, expiresAt],
     scheduleExpiration
   )
+  // SYNCHRONISATION DE LA CONNEXION
+  watch(
+    [connexionRole, checkingAuth],
+    () => {
+      if (!checkingAuth.value) {
+        syncConnexion(connexionRole.value)
+      }
+    }
+  )
   // Vérification au retour sur un onglet inactif
   function onVisibilityChange() {
-    if (document.visibilityState === 'visible') {
-      checkExpiration()
-    }
+  if (document.visibilityState === 'visible') {
+    checkExpiration()
   }
+}
   // Mise à disposition de l'authentification
   provide('auth', {
     url_role,
@@ -157,6 +182,11 @@
       'focus',
       checkExpiration
     )
+    // INITIALISATION DU SUIVI DES CONNEXIONS
+    initConnexion()
+    window.addEventListener('pagehide', closeConnexion)
+
+    setAuth()
     setAuth()
   })
   onUnmounted(() => {
@@ -171,6 +201,9 @@
       'focus',
       checkExpiration
     )
+    // ARRET DU SUIVI DES CONNEXIONS
+    window.removeEventListener('pagehide', closeConnexion)
+    closeConnexion()
   })
 </script>
 

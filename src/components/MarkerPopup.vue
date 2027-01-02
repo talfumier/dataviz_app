@@ -1,21 +1,24 @@
 <script setup>
   import { computed } from 'vue'
   import router from '@/router'
+  import { normalize, openWindow } from '@/services/utilityService.mjs';
   import pegmanIcon from '@/assets/pegman.png'
-
   // Données du bâtiment et de ses appartements
   const props = defineProps({
     group: {
       type: Object,
       required: true
     },
-    tvx:{type:Boolean,default:false}
+    tvx:{type:Boolean,default:false}    //tvx > privateAccess
   })
-  // Trier les appartements par ID croissant
+  // Filtrer et trier les appartements par ID croissant
   const sortedApartments = computed(() =>
-    [...props.group.appartements].sort(
-      (a, b) => Number(a.id) - Number(b.id)
-    )
+    [...props.group.appartements].filter(appt => props.tvx?true:normalize(appt.type)!=='parties communes')
+    .sort((a, b) => {
+      if (String(a.id).startsWith('MIG_')) return -1
+      if (String(b.id).startsWith('MIG_')) return 1
+      return Number(a.id) - Number(b.id)
+    })
   )
   // Vérifier si une valeur est renseignée
   function hasValue(value) {
@@ -47,13 +50,20 @@
       'noopener,noreferrer'
     )
   }
-  // Ouvrir liste des fiches
+ // Ouvrir la liste des fiches du logement
   function showTravaux(idLogement) {
-    const url = router.resolve({
+    openWindow(router, 'dataviz-travaux', {
       name: 'travaux',
       query: { idLogement },
-    }).href
-    window.open(url, 'dataviz-travaux')
+    })
+  }
+
+  // Créer une nouvelle fiche pour le logement
+  function createFiche(idLogement) {
+    openWindow(router, 'dataviz-fiche', {
+      name: 'fiche-tvx-new',
+      query: { idLogement },
+    })
   }
 </script>
 
@@ -113,6 +123,7 @@
               type="button"
               class="travaux-btn"
               title="Créer une nouvelle fiche de travaux"
+              @click="createFiche(poi.id)"
             >
               <span class="material-icons">note_add</span>
             </button>
@@ -149,7 +160,7 @@
   .poi-group-popup {
     min-width: 220px;
     max-width: 320px;
-    font-size: 13px;
+    font-size: 1.3rem;
     color: #333;
   }
   .poi-title-container {
@@ -262,7 +273,7 @@
   cursor: pointer;
 }
 .travaux-btn .material-icons {
-  font-size: 28px;
+  font-size: 2.8rem;
 }
 .travaux-btn:hover {
   background-color: var(--beige);
@@ -278,7 +289,7 @@
   border-radius: 10px;
   background-color: var(--orange);
   color: var(--white);
-  font-size: 10px;
+  font-size: 1rem;
   font-weight: 600;
   display: flex;
   align-items: center;

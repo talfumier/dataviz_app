@@ -104,11 +104,11 @@
   ========================================= */
   h2 {
     margin: 0 0 12px;
-    font-size: 18px;
+    font-size: 1.8rem;
     font-weight: 700;
   }  
   label {
-    font-size: 15px;
+    font-size: 1.5rem;
     font-weight: 700;
   }
   /* =========================================
@@ -124,10 +124,10 @@
     border-top: 1px solid #edf0f3;
   }
   .stats span {
-    font-size: 15px;
+    font-size: 1.5rem;
   }
   .stats strong {
-    font-size: 20px;
+    font-size: 2rem;
     color: var(--orange);
   }   
   .btn.btn-primary {

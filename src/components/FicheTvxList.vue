@@ -164,6 +164,8 @@
   )  
   //Etat de la fenêtre dataviz-fiche (si existante)
   let ficheWindow = null
+  let ficheLastSeen = 0
+  const FICHE_PRESENCE_TIMEOUT = 3000
   let windowTimer = null
   const ficheOpened = ref(false)
   function openFiche(route) {
@@ -204,8 +206,16 @@
       deleting.value = false
     }
   }
+  function requestFicheStatus() {
+    channel?.postMessage({
+      type: 'fiche-status-request',
+    })
+    checkFicheWindow()
+  }
   function checkFicheWindow() {
-    ficheOpened.value = !!ficheWindow && !ficheWindow.closed
+    const directAccess =!!ficheWindow && !ficheWindow.closed
+    const detectedAccess =Date.now() - ficheLastSeen < FICHE_PRESENCE_TIMEOUT
+    ficheOpened.value = directAccess || detectedAccess
   }
   // Initialisation
   watch(
@@ -225,14 +235,17 @@
     { immediate: true }
   )
   onMounted(() => {
-    if (!isMobileDevice()){
-      windowTimer = setInterval(checkFicheWindow, 500)
-    }    
     window.name = 'dataviz-travaux'
-    document.title = 'HHSG - Travaux'
+    document.title = 'HHSG - Liste Travaux'
     if (typeof BroadcastChannel !== 'undefined') {
       channel = new BroadcastChannel('dataviz-travaux')
       channel.onmessage = event => {
+        // DETECTION DE LA FENETRE FICHE
+        if (event.data?.type === 'fiche-opened') {
+          ficheLastSeen = Date.now()
+          checkFicheWindow()
+        }
+        // ACTUALISATION DE LA LISTE
         if (
           canAccess.value &&
           ['fiche-updated', 'fiche-deleted'].includes(
@@ -243,9 +256,19 @@
         }
       }
     }
+    // SURVEILLANCE DE LA FENETRE FICHE SUR PC
+    if (!isMobileDevice()) {
+      requestFicheStatus()
+      windowTimer = setInterval(
+        requestFicheStatus,
+        1000
+      )
+      window.addEventListener('focus', requestFicheStatus)
+    }
   })
   onUnmounted(() => {
     clearInterval(windowTimer)
+    window.removeEventListener('focus', requestFicheStatus)
     channel?.close()
     channel = null
   })
@@ -260,14 +283,14 @@
     >    
       <template #navigation>
         <button
-          class="btn btn-primary max-w"
+          class="btn btn-primary"
           @click="openWindow(router,'dataviz-carte',{name:['admin','private'].includes(role)?'map-private':'map'})"
         >
           <span class="material-icons">arrow_back</span>
           <span class="btn-label">Retour carte</span>
         </button>
         <button v-if="!isMobileDevice()" 
-          class="btn btn-primary max-w "
+          class="btn btn-primary "
           :disabled="!ficheOpened"
           @click="openWindow(router,'dataviz-fiche')"
         >
@@ -402,6 +425,7 @@
       />
       <LoadingErrorDialog v-if="canAccess && loaded && !loading && !error && !filtered.length"
         message="Aucune fiche trouvée"
+        type="info"
       />
       <!-- Liste des fiches -->
       <div v-if="!loading" class="fiche-list">
@@ -558,14 +582,14 @@
   .travaux-page {
     margin: 0;
     color: var(--blue);
-    font-size: 14px;
+    font-size: 1.4rem;;
     padding:0 15px 15px;
   }
   .travaux-page * {
     box-sizing: border-box;
   }  
   .travaux-page h2 {
-    font-size: 20px;
+    font-size: 2rem;
     margin:0;
   }
   .list-toolbar,
@@ -612,20 +636,20 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    font-size: 20px;
+    font-size: 2rem;
     margin-bottom: 5px;
   }
   .counter-value strong {
-    font-size: 28px;
+    font-size: 2.8rem;
   }
   .counter-value .material-icons {
-    font-size: 30px;
+    font-size: 3rem;
   }
   .counter-selected {
     margin-left: auto;
   }
   .btn-text  .material-icons {
-    font-size: 25px;
+    font-size: 2.5rem;
   }
   /* Filtres */
   .filters {
@@ -649,7 +673,7 @@
     border-radius: 6px;
     color: var(--blue);
     font-family: inherit;
-    font-size: 14px;
+    font-size: 1.4rem;;
   }
   /* Création */
   .create-panel {
@@ -688,7 +712,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 17px;
+    font-size: 1.7rem;
     font-weight: 600;
   }
   .fiche-content {
@@ -707,11 +731,11 @@
   .logement-contact {
     min-width: 0;
     overflow-wrap: anywhere;
-    font-size: 14px;
+    font-size: 1.4rem;;
     line-height: 1.6;
   }
   .logement-info .material-icons {
-    font-size: 25px;
+    font-size: 2.5rem;
     flex-shrink: 0;
   }
   .logement-adresse .adresse {
@@ -724,7 +748,7 @@
     padding-left: 12px;
   }
   .statut-loc {
-    font-size: 14px;
+    font-size: 1.4rem;;
     font-weight: 600;
     color: #666;
     margin-bottom: 5px;
@@ -738,7 +762,7 @@
     gap: 5px;
   }
   .icon-line .material-icons {
-    font-size: 18px;
+    font-size: 1.8rem;
     flex-shrink: 0;
   }
   .logement-contact a {
@@ -756,11 +780,11 @@
     border-top: 1px solid #ddd;
     margin-top: 12px;
     padding-top: 12px;
-    font-size: 14px;
+    font-size: 1.4rem;;
   }
   .fiche-details label {
     display: block;
-    font-size: 14px;
+    font-size: 1.4rem;;
     color: #777;
     margin-bottom: 3px;
   }
@@ -773,7 +797,7 @@
     align-items: center;
     gap: 10px;
     margin: 10px 0;
-    font-size: 12px;
+    font-size: 1.2rem;
   }
   .progress-track {
     flex: 1;
@@ -799,7 +823,7 @@
   }
   .secondary-text {
     color: #777;
-    font-size: 12px;
+    font-size: 1.2rem;
   }
    @media (min-width: 600px) {
     div.sticky {
@@ -844,7 +868,7 @@
     }
     .logement-adresse,
     .logement-contact {
-      font-size: 12px;
+      font-size: 1.2rem;
     }
     .fiche-details {
       grid-template-columns: repeat(2, minmax(0, 1fr));

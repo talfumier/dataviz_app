@@ -509,7 +509,7 @@
   }
   .section-heading h2 {
     margin: 0 0 7px;
-    font-size: 19px;
+    font-size: 1.9rem;
   }
   .section-heading p {
     margin: 0;
@@ -533,7 +533,7 @@
   }
   .upload-icon {
     display: block;
-    font-size: 36px;
+    font-size: 3.6rem;
     margin-bottom: 14px;
   }
   .upload-zone input {
@@ -545,7 +545,7 @@
   .filename {
     margin: 14px 0 0;
     color: #718096;
-    font-size: 14px;
+    font-size: 1.4rem;;
     overflow-wrap: anywhere;
   }  
   form .btn-primary {
@@ -582,17 +582,17 @@
     border-radius: 8px;
   }
   .stat strong {
-    font-size: 24px;
+    font-size: 2.4rem;
   }
   .stat span {
-    font-size: 13px;
+    font-size: 1.3rem;
     color: #718096;
   }
   .success,.error {
     margin: 16px 0 0;
     border-radius: 8px;
     padding: 12px 16px;
-    font-size: 14px;
+    font-size: 1.4rem;;
     line-height: 1.5;
     }
   .success {

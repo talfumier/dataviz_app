@@ -59,7 +59,7 @@
   .page-header h1 {   
     text-align: center;
     margin: 0;
-    font-size: 20px;
+    font-size: 2rem;
     color:var(--cyan);
     font-weight: 700;
     line-height: 20px;
@@ -94,19 +94,19 @@
   @media (min-width: 470px) {
     .page-header .source {
       display:block;
-      font-size: 12px;
+      font-size: 1.2rem;
     }
   }
   @media (min-width: 600px) {
     .page-header .source {
       display:block;
-      font-size: 12px;
+      font-size: 1.2rem;
     }
     .page-header h1 {
-      font-size: 22px;
+      font-size: 2.2rem;
     }
     .page-header .source {
-      font-size: 15px;
+      font-size: 1.5rem;
     }
     .page-header .btn {
       width: 100%;
@@ -114,19 +114,19 @@
   }
   @media (min-width: 1024px) {
     .page-header h1 {
-      font-size: 24px;
+      font-size: 2.4rem;
     }
   }  
   @media (min-width: 1200px){
     .page-header h1 {   
-      font-size: 28px;
+      font-size: 2.8rem;
     }
     .page-header img {
       max-width: 180px;
     }
     .page-header .source {
       padding-top: 5px;
-      font-size: 18px;
+      font-size: 1.8rem;
     }
   }
 </style>

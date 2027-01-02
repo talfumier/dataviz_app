@@ -1,12 +1,8 @@
 import { sql } from '../lib/nf_database.mjs'
-import { nf_isAuthenticated, nf_isSameOrigin } from '../lib/nf_utilities.mjs'
+import { nf_isAuthenticated, nf_isSameOrigin, validId } from '../lib/nf_utilities.mjs'
 
 const FILE_FIELDS = ['idFichier_pb1', 'idFichier_pb2', 'idFichier_res1', 'idFichier_res2']
 const FICHE_FILE_FIELDS = ['idFichier1', 'idFichier2']
-
-function validId(value) {
-  return Number.isInteger(value) && value > 0 && value <= 2147483647
-}
 export default async (request) => {
   if (request.method !== 'POST') {
     return new Response('Méthode non autorisée', { status: 405 })
@@ -35,6 +31,13 @@ export default async (request) => {
     if (!Array.isArray(taches) || !Array.isArray(tachesDeleted)) {
       return new Response('Liste des tâches non valide', { status: 400 })
     }
+    // VALIDATION DE LA LOCALISATION DES PARTIES COMMUNES
+    if (fiche.mig_text != null && typeof fiche.mig_text !== 'string') {
+      return new Response('Localisation des parties communes non valide', {
+        status: 400,
+      })
+    }
+    const migText = fiche.mig_text?.trim() || null
     // VALIDATION DES FICHIERS DE LA FICHE
     for (const field of FICHE_FILE_FIELDS) {
       if (fiche.idFichetvx != null && !Object.hasOwn(fiche, field)) {
@@ -76,7 +79,8 @@ export default async (request) => {
             responsable,
             date_visite,
             date_debut,
-            date_fin
+            date_fin,
+            mig_text
           )
           SELECT
             l."idLogement",
@@ -91,7 +95,12 @@ export default async (request) => {
             ${fiche.responsable || null},
             ${fiche.date_visite || null}::date,
             ${fiche.date_debut || null}::date,
-            ${fiche.date_fin || null}::date
+            ${fiche.date_fin || null}::date,
+            CASE
+              WHEN LOWER(TRIM(l.type)) = 'parties communes'
+              THEN ${migText}::text
+              ELSE NULL
+            END
           FROM public.tlogement l
           WHERE l."idLogement" = ${fiche.idLogement}
             AND l.statutloc IS DISTINCT FROM 'Sorti du parc'
@@ -175,30 +184,9 @@ export default async (request) => {
       `,
       // Mise à jour de la fiche si changement dans son contenu
       sql`
-        UPDATE public.tfichetvx
-        SET
-          "idType" = ${fiche.idType},
-          "idStatut" = ${fiche.idStatut},
-          demandeur = ${fiche.demandeur || null},
-          responsable = ${fiche.responsable || null},
-          date_visite = ${fiche.date_visite || null}::date,
-          date_debut = ${fiche.date_debut || null}::date,
-          date_fin = ${fiche.date_fin || null}::date,
-          "idFichier1" = ${fiche.idFichier1 ?? null},
-          "idFichier2" = ${fiche.idFichier2 ?? null},
-          date_modif = DEFAULT
-        WHERE "idFichetvx" = ${idFichetvx}
-        AND (
-          "idType",
-          "idStatut",
-          demandeur,
-          responsable,
-          date_visite,
-          date_debut,
-          date_fin,
-          "idFichier1",
-          "idFichier2"
-        ) IS DISTINCT FROM (
+        SELECT public.update_fiche_tvx(
+          ${idFichetvx}::integer,
+          ${fiche.idLogement}::varchar,
           ${fiche.idType}::integer,
           ${fiche.idStatut}::integer,
           ${fiche.demandeur || null}::varchar,
@@ -207,7 +195,8 @@ export default async (request) => {
           ${fiche.date_debut || null}::date,
           ${fiche.date_fin || null}::date,
           ${fiche.idFichier1 ?? null}::integer,
-          ${fiche.idFichier2 ?? null}::integer
+          ${fiche.idFichier2 ?? null}::integer,
+          ${migText}::text
         )
       `,
     ]
@@ -231,6 +220,7 @@ export default async (request) => {
             pb_desc,
             res_desc,
             intervenant,
+            date_debut,
             date_res
           )
           VALUES (
@@ -240,6 +230,7 @@ export default async (request) => {
             ${tache.pb_desc || null},
             ${tache.res_desc || null},
             ${tache.intervenant || null},
+            ${tache.date_debut || null}::date,
             ${tache.date_res || null}::date
           )
         `)
@@ -255,44 +246,21 @@ export default async (request) => {
         `)
         // Modification d'une tâche si changement dans son contenu > IS DISTINCT FROM
         queries.push(sql`
-          UPDATE public.ttache
-          SET
-            "idType" = ${tache.idType},
-            "idStatut" = ${tache.idStatut},
-            pb_desc = ${tache.pb_desc || null},
-            res_desc = ${tache.res_desc || null},
-            intervenant = ${tache.intervenant || null},
-            date_res = ${tache.date_res || null}::date,
-            "idFichier_pb1" = ${tache.idFichier_pb1},
-            "idFichier_pb2" = ${tache.idFichier_pb2},
-            "idFichier_res1" = ${tache.idFichier_res1},
-            "idFichier_res2" = ${tache.idFichier_res2},
-            date_modif = DEFAULT
-          WHERE "idTache" = ${tache.idTache}
-            AND "idFichetvx" = ${idFichetvx}
-            AND (
-              "idType",
-              "idStatut",
-              pb_desc,
-              res_desc,
-              intervenant,
-              date_res,
-              "idFichier_pb1",
-              "idFichier_pb2",
-              "idFichier_res1",
-              "idFichier_res2"
-            ) IS DISTINCT FROM (
-              ${tache.idType}::integer,
-              ${tache.idStatut}::integer,
-              ${tache.pb_desc || null}::text,
-              ${tache.res_desc || null}::text,
-              ${tache.intervenant || null}::text,
-              ${tache.date_res || null}::date,
-              ${tache.idFichier_pb1}::integer,
-              ${tache.idFichier_pb2}::integer,
-              ${tache.idFichier_res1}::integer,
-              ${tache.idFichier_res2}::integer
-            )
+          SELECT public.update_tache_tvx(
+            ${tache.idTache}::integer,
+            ${idFichetvx}::integer,
+            ${tache.idType}::integer,
+            ${tache.idStatut}::integer,
+            ${tache.pb_desc || null}::text,
+            ${tache.res_desc || null}::text,
+            ${tache.intervenant || null}::text,
+            ${tache.date_debut || null}::date,
+            ${tache.date_res || null}::date,
+            ${tache.idFichier_pb1}::integer,
+            ${tache.idFichier_pb2}::integer,
+            ${tache.idFichier_res1}::integer,
+            ${tache.idFichier_res2}::integer
+          )
         `)
       }
     }
@@ -319,6 +287,12 @@ export default async (request) => {
       return new Response('Une référence de la fiche ou de ses tâches est inexistante', {
         status: 409,
       })
+    }
+    if (error.code === '23514' && error.constraint === 'chk_tache_dates') {
+      return new Response(
+        'La date de résolution doit être postérieure ou égale à la date de début de la tâche',
+        { status: 400 },
+      )
     }
     console.error('Erreur enregistrement fiche de travaux', error)
     return new Response('Erreur serveur', { status: 500 })
